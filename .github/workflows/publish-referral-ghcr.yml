@@ -2,7 +2,7 @@ name: Publish referral image to GHCR
 
 on:
   push:
-    branches: [feat-referral]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   prepare:
-    if: github.repository == 'hanbao233xD/new-api'
+    if: github.repository == 'hanbao233xD/new-api' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
       image: ${{ steps.metadata.outputs.image }}
