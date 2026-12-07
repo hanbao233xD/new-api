@@ -113,7 +113,8 @@ jobs:
           assert database.is_file(), 'SQLite database is missing'
           with sqlite3.connect(database) as connection:
               tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-              assert {'referral_rules', 'referral_entries', 'referral_cache_deltas'} <= tables
+              expected_tables = {'referral_rules', 'referral_entries', 'referral_cache_delta'}
+              assert expected_tables <= tables, f'Missing tables: {expected_tables - tables}'
               rules = connection.execute('SELECT enabled, rate_bps, format_version, version FROM referral_rules WHERE id = 1').fetchone()
               assert rules == (0, 0, 3, 1), rules
           print('Container startup, source version and repeated referral migration passed.')
