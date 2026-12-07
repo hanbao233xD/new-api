@@ -665,3 +665,39 @@ func TestApplyWebSocketSubprotocolAuthorizationReadsRepeatedHeaders(t *testing.T
 	assert.True(t, applyWebSocketSubprotocolAuthorization(header))
 	assert.Equal(t, "Bearer sk-later-field", header.Get("Authorization"))
 }
+
+func TestReferralRoutesRespectWalletAndManagementScopes(t *testing.T) {
+	setupDashboardAuthMiddlewareTest(t)
+	gin.SetMode(gin.TestMode)
+	user := createMiddlewarePATUser(t, "referral-scope-owner", "unused-referral-legacy")
+	require.NoError(t, model.DB.Model(user).UpdateColumn("role", common.RoleAdminUser).Error)
+	read, _ := createMiddlewareScopedToken(t, user.Id, 0, "wallet:read")
+	write, _ := createMiddlewareScopedToken(t, user.Id, 0, "user:write")
+	profile, _ := createMiddlewareScopedToken(t, user.Id, 0, "profile:read")
+	ok := func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"success": true}) }
+	router := gin.New()
+	router.GET("/api/user/referral/entries", UserAuth(), ok)
+	router.POST("/api/user/:id/refund/preview", AdminAuth(), ok)
+	router.POST("/api/user/:id/refund", AdminAuth(), ok)
+	router.PUT("/api/user/referral/rules", RootAuth(), ok)
+	for _, tc := range []struct {
+		method, path, token string
+		status              int
+	}{
+		{http.MethodGet, "/api/user/referral/entries", read, http.StatusOK},
+		{http.MethodGet, "/api/user/referral/entries", profile, http.StatusForbidden},
+		{http.MethodPost, "/api/user/2/refund/preview", write, http.StatusOK},
+		{http.MethodPost, "/api/user/2/refund", write, http.StatusOK},
+		{http.MethodPost, "/api/user/2/refund", read, http.StatusForbidden},
+		{http.MethodPost, "/api/user/2/refund", "", http.StatusUnauthorized},
+		{http.MethodPut, "/api/user/referral/rules", write, http.StatusForbidden},
+	} {
+		request := httptest.NewRequest(tc.method, tc.path, nil)
+		if tc.token != "" {
+			request.Header.Set("Authorization", "Bearer "+tc.token)
+		}
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, request)
+		assert.Equal(t, tc.status, response.Code, response.Body.String())
+	}
+}

@@ -410,7 +410,9 @@ func GetUser(c *gin.Context) {
 }
 
 type TransferAffQuotaRequest struct {
-	Quota int `json:"quota" binding:"required"`
+	Quota     int    `json:"quota"`
+	All       bool   `json:"all"`
+	RequestID string `json:"request_id"`
 }
 
 func TransferAffQuota(c *gin.Context) {
@@ -429,7 +431,7 @@ func TransferAffQuota(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	err = user.TransferAffQuotaToQuota(tran.Quota)
+	_, err = model.TransferReferralQuota(user.Id, tran.Quota, tran.All, tran.RequestID)
 	var message *common.Message
 	if errors.As(err, &message) {
 		common.ApiError(c, err)
@@ -1084,10 +1086,12 @@ func updateAdminPermissionsForUserInTx(c *gin.Context, tx *gorm.DB, userID int, 
 }
 
 type ManageRequest struct {
-	Id     int    `json:"id"`
-	Action string `json:"action"`
-	Value  int    `json:"value"`
-	Mode   string `json:"mode"`
+	ClawbackRewards bool   `json:"clawback_rewards"`
+	RequestID       string `json:"request_id"`
+	Id              int    `json:"id"`
+	Action          string `json:"action"`
+	Value           int    `json:"value"`
+	Mode            string `json:"mode"`
 }
 
 // ManageUser Only admin user can do this

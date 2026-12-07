@@ -2,6 +2,7 @@ package controller
 
 import (
 	"errors"
+	"maps"
 	"net/http"
 
 	"github.com/QuantumNous/new-api/common"
@@ -29,6 +30,7 @@ func manageUserQuota(c *gin.Context, req ManageRequest) {
 		params["method"] = c.Request.Method
 		params["route"] = c.FullPath()
 	}
+	clawbackParams := model.AuditFields{"clawback_rewards": req.ClawbackRewards}
 	success := false
 	defer func() {
 		content := auditContentEN(action, params)
@@ -36,14 +38,16 @@ func manageUserQuota(c *gin.Context, req ManageRequest) {
 			// Failed requests have no committed balance changes to render.
 			content = "Failed user quota adjustment"
 		}
-		model.RecordOperationAuditLog(c.GetInt("id"), c.GetInt("role"), content, c.ClientIP(), action, params,
+		auditParams := maps.Clone(params)
+		maps.Copy(auditParams, clawbackParams)
+		model.RecordOperationAuditLog(c.GetInt("id"), c.GetInt("role"), content, c.ClientIP(), action, auditParams,
 			auditOperatorInfo(c), &model.AuditRequestInfo{
 				Method: c.Request.Method, Route: c.FullPath(), Status: c.Writer.Status(), Success: success,
 			}, c)
 		markAuditLogged(c)
 	}()
 
-	adjustment, err := model.AdjustUserQuota(req.Id, c.GetInt("role"), req.Mode, req.Value)
+	adjustment, err := model.AdjustUserQuotaWithRequest(req.Id, c.GetInt("id"), c.GetInt("role"), req.Mode, req.Value, req.RequestID, req.ClawbackRewards)
 	if err != nil {
 		switch {
 		case errors.Is(err, model.ErrInvalidUserQuotaAdjustment):
@@ -69,6 +73,10 @@ func manageUserQuota(c *gin.Context, req ManageRequest) {
 		return
 	}
 
+	clawbackParams["inviter_id"] = adjustment.InviterID
+	clawbackParams["reward_deduction"] = adjustment.RewardDeduction
+	clawbackParams["main_deduction"] = adjustment.MainDeduction
+	clawbackParams["rate_bps"] = adjustment.RateBPS
 	params["target_username"] = adjustment.Username
 	params["from"] = adjustment.Before
 	params["to"] = adjustment.After
@@ -76,6 +84,11 @@ func manageUserQuota(c *gin.Context, req ManageRequest) {
 		params["quota"] = req.Value
 	}
 	success = true
+	if adjustment.Replayed {
+		params["replayed"] = true
+		c.JSON(http.StatusOK, gin.H{"success": true, "message": ""})
+		return
+	}
 	operation := model.AuditOperation{Action: action, Params: params}
 	model.RecordLogWithAdminInfo(adjustment.UserID, model.LogTypeTopup,
 		auditContentEN(action, params), auditOperatorInfo(c), &operation, c)

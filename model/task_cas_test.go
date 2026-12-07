@@ -67,6 +67,9 @@ func TestMain(m *testing.M) {
 		panic("failed to migrate: " + err.Error())
 	}
 
+	if err := MigrateReferral(db); err != nil {
+		panic(err)
+	}
 	os.Exit(m.Run())
 }
 

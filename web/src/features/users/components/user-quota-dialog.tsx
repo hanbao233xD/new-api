@@ -16,12 +16,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { Dialog } from '@/components/dialog'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { getCurrencyDisplay, getCurrencyLabel } from '@/lib/currency'
@@ -43,8 +44,10 @@ interface UserQuotaDialogProps {
 export function UserQuotaDialog(props: UserQuotaDialogProps) {
   const { t } = useTranslation()
   const [mode, setMode] = useState<QuotaAdjustMode>('add')
+  const [deductInviter, setDeductInviter] = useState(false)
   const [amount, setAmount] = useState('')
   const [loading, setLoading] = useState(false)
+  const pendingRequest = useRef({ signature: '', id: '' })
 
   const { meta: currencyMeta } = getCurrencyDisplay()
   const currencyLabel = getCurrencyLabel()
@@ -71,6 +74,7 @@ export function UserQuotaDialog(props: UserQuotaDialogProps) {
   }
 
   const handleConfirm = async () => {
+    if (loading) return
     if (!amount && mode !== 'override') return
     if (quotaValue <= 0 && mode !== 'override') return
 
@@ -78,16 +82,30 @@ export function UserQuotaDialog(props: UserQuotaDialogProps) {
     try {
       const value =
         mode === 'override' ? parseQuotaFromDollars(amountValue) : quotaValue
+      const clawbackRewards = mode === 'subtract' && deductInviter
+      const signature = JSON.stringify([
+        props.userId,
+        mode,
+        value,
+        clawbackRewards,
+      ])
+      if (pendingRequest.current.signature !== signature) {
+        pendingRequest.current = { signature, id: crypto.randomUUID() }
+      }
       const result = await adjustUserQuota({
+        clawback_rewards: clawbackRewards,
+        request_id: pendingRequest.current.id,
         id: props.userId,
         action: 'add_quota',
         mode,
         value: mode === 'override' ? value : Math.abs(value),
       })
       if (result.success) {
+        pendingRequest.current = { signature: '', id: '' }
         toast.success(t('Quota adjusted successfully'))
         setAmount('')
         setMode('add')
+        setDeductInviter(false)
         props.onOpenChange(false)
         props.onSuccess()
       } else {
@@ -103,6 +121,7 @@ export function UserQuotaDialog(props: UserQuotaDialogProps) {
   const handleCancel = () => {
     setAmount('')
     setMode('add')
+    setDeductInviter(false)
     props.onOpenChange(false)
   }
 
@@ -113,14 +132,23 @@ export function UserQuotaDialog(props: UserQuotaDialogProps) {
   return (
     <Dialog
       open={props.open}
-      onOpenChange={props.onOpenChange}
+      onOpenChange={(open) => {
+        if (!loading) {
+          if (!open) {
+            setAmount('')
+            setMode('add')
+            setDeductInviter(false)
+          }
+          props.onOpenChange(open)
+        }
+      }}
       title={t('Adjust Quota')}
       description={t('Select an operation mode and enter the amount')}
       contentHeight='auto'
       bodyClassName='space-y-4'
       footer={
         <>
-          <Button variant='outline' onClick={handleCancel}>
+          <Button variant='outline' onClick={handleCancel} disabled={loading}>
             {t('Cancel')}
           </Button>
           <Button onClick={handleConfirm} disabled={loading}>
@@ -137,6 +165,7 @@ export function UserQuotaDialog(props: UserQuotaDialogProps) {
           <div className='flex gap-1'>
             {(['add', 'subtract', 'override'] as const).map((m) => (
               <Button
+                disabled={loading}
                 key={m}
                 type='button'
                 variant='outline'
@@ -147,6 +176,7 @@ export function UserQuotaDialog(props: UserQuotaDialogProps) {
                 )}
                 onClick={() => {
                   setMode(m)
+                  setDeductInviter(false)
                   setAmount('')
                 }}
               >
@@ -158,11 +188,26 @@ export function UserQuotaDialog(props: UserQuotaDialogProps) {
           </div>
         </div>
 
+        {mode === 'subtract' && (
+          <div className='flex items-center gap-2'>
+            <Checkbox
+              id='deduct-inviter-rebates'
+              checked={deductInviter}
+              onCheckedChange={(checked) => setDeductInviter(checked === true)}
+              disabled={loading}
+            />
+            <Label htmlFor='deduct-inviter-rebates'>
+              {t('Deduct inviter rebates')}
+            </Label>
+          </div>
+        )}
+
         <div className='space-y-2'>
           <Label>
             {t('Amount')} ({currencyLabel})
           </Label>
           <Input
+            disabled={loading}
             type='number'
             step={tokensOnly ? 1 : 0.000001}
             min={mode === 'override' ? undefined : 0}

@@ -53,6 +53,7 @@ import {
 } from '@/stores/system-config-store'
 
 import type { User } from '../../types'
+import { UserQuotaDialog } from '../user-quota-dialog'
 import { useUsersColumns } from '../users-columns'
 import { UsersProvider } from '../users-provider'
 import { UsersTable } from '../users-table'
@@ -441,4 +442,89 @@ it('labels raw quota mode as tokens without introducing a currency symbol', () =
   expect(
     within(screen.getAllByRole('cell')[0]).getByText('200')
   ).toBeInTheDocument()
+})
+
+it('shows inviter rebate deduction only in subtract mode and resets it when modes change', async () => {
+  const post = vi
+    .spyOn(api, 'post')
+    .mockResolvedValue({ data: { success: true } })
+  render(
+    <I18nextProvider i18n={i18n}>
+      <UserQuotaDialog
+        open
+        onOpenChange={() => {}}
+        userId={2}
+        currentQuota={1000}
+        onSuccess={() => {}}
+      />
+    </I18nextProvider>
+  )
+
+  expect(
+    screen.queryByLabelText('Deduct inviter rebates')
+  ).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Subtract' }))
+  const deduction = screen.getByRole('checkbox', {
+    name: 'Deduct inviter rebates',
+  })
+  expect(deduction).not.toBeChecked()
+  await userEvent.click(deduction)
+  expect(deduction).toBeChecked()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+  expect(
+    screen.queryByLabelText('Deduct inviter rebates')
+  ).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Subtract' }))
+  expect(
+    screen.getByRole('checkbox', { name: 'Deduct inviter rebates' })
+  ).not.toBeChecked()
+
+  await userEvent.type(screen.getByRole('spinbutton'), '0.01')
+  await userEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith(
+      '/api/user/manage',
+      expect.objectContaining({
+        id: 2,
+        mode: 'subtract',
+        clawback_rewards: false,
+        request_id: expect.any(String),
+      })
+    )
+  )
+})
+
+it('sends the selected inviter deduction choice for subtract mode', async () => {
+  const post = vi
+    .spyOn(api, 'post')
+    .mockResolvedValue({ data: { success: true } })
+  render(
+    <I18nextProvider i18n={i18n}>
+      <UserQuotaDialog
+        open
+        onOpenChange={() => {}}
+        userId={2}
+        currentQuota={1000}
+        onSuccess={() => {}}
+      />
+    </I18nextProvider>
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Subtract' }))
+  await userEvent.click(
+    screen.getByRole('checkbox', { name: 'Deduct inviter rebates' })
+  )
+  await userEvent.type(screen.getByRole('spinbutton'), '0.01')
+  await userEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith(
+      '/api/user/manage',
+      expect.objectContaining({
+        id: 2,
+        mode: 'subtract',
+        clawback_rewards: true,
+        request_id: expect.any(String),
+      })
+    )
+  )
 })

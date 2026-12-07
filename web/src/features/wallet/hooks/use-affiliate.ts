@@ -16,8 +16,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useQueryClient } from '@tanstack/react-query'
 import i18next from 'i18next'
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { toast } from 'sonner'
 
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
@@ -36,6 +37,8 @@ import { generateAffiliateLink } from '../lib'
 // ============================================================================
 
 export function useAffiliate() {
+  const client = useQueryClient()
+  const pendingRequest = useRef({ signature: '', id: '' })
   const [affiliateCode, setAffiliateCode] = useState<string>('')
   const [affiliateLink, setAffiliateLink] = useState<string>('')
   const [loading, setLoading] = useState(true)
@@ -66,28 +69,41 @@ export function useAffiliate() {
   }, [affiliateLink, copyToClipboard])
 
   // Transfer affiliate quota to balance
-  const transferQuota = useCallback(async (quota: number): Promise<boolean> => {
-    try {
-      setTransferring(true)
-      const response = await transferAffiliateQuota({ quota })
+  const transferQuota = useCallback(
+    async (quota: number, all = false): Promise<boolean> => {
+      try {
+        setTransferring(true)
+        const signature = JSON.stringify([quota, all])
+        if (pendingRequest.current.signature !== signature) {
+          pendingRequest.current = { signature, id: crypto.randomUUID() }
+        }
+        const response = await transferAffiliateQuota({
+          quota,
+          all,
+          request_id: pendingRequest.current.id,
+        })
 
-      if (response.success) {
-        toast.success(
-          getServerMessage(response) || i18next.t('Transfer successful')
-        )
-        await getSelf()
-        return true
+        if (response.success) {
+          toast.success(
+            getServerMessage(response) || i18next.t('Transfer successful')
+          )
+          await getSelf()
+          pendingRequest.current = { signature: '', id: '' }
+          await client.invalidateQueries({ queryKey: ['referral-entries'] })
+          return true
+        }
+
+        handleServerError(response, i18next.t('Transfer failed'))
+        return false
+      } catch (_error) {
+        handleServerError(_error, i18next.t('Transfer failed'))
+        return false
+      } finally {
+        setTransferring(false)
       }
-
-      handleServerError(response, i18next.t('Transfer failed'))
-      return false
-    } catch (_error) {
-      handleServerError(_error, i18next.t('Transfer failed'))
-      return false
-    } finally {
-      setTransferring(false)
-    }
-  }, [])
+    },
+    [client]
+  )
 
   useEffect(() => {
     fetchAffiliateCode()

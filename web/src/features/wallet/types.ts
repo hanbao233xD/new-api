@@ -216,6 +216,8 @@ export interface AmountRequest {
  * Affiliate quota transfer request
  */
 export interface AffiliateTransferRequest {
+  request_id: string
+  all?: boolean
   /** Quota amount to transfer */
   quota: number
 }

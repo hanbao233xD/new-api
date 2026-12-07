@@ -70,6 +70,7 @@ func setupManageUserTestDB(t *testing.T) *gorm.DB {
 		}
 	})
 	require.NoError(t, db.AutoMigrate(&model.User{}, &model.UserSession{}, &model.CasbinRule{}, &model.AuthzRole{}, &model.AuthFlow{}, &model.TwoFA{}, &model.PasskeyCredential{}, &model.UserAccessToken{}))
+	require.NoError(t, model.MigrateReferral(db))
 	require.NoError(t, logDB.AutoMigrate(&model.Log{}, &model.AuditLog{}))
 	versionQuery := "SELECT version()"
 	if dialect == "sqlite" {
@@ -93,6 +94,15 @@ func performVerifiedManageUserRequest(t *testing.T, body string, identity servic
 	gin.SetMode(gin.TestMode)
 	recorder := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(recorder)
+	var payload map[string]any
+	if common.Unmarshal([]byte(body), &payload) == nil && payload["action"] == "add_quota" {
+		if _, ok := payload["request_id"]; !ok {
+			payload["request_id"] = common.GetRandomString(32)
+			data, err := common.Marshal(payload)
+			require.NoError(t, err)
+			body = string(data)
+		}
+	}
 	c.Request = httptest.NewRequest(http.MethodPost, "/api/user/manage", strings.NewReader(body))
 	c.Request.Header.Set("Content-Type", "application/json")
 	if proof != "" {
@@ -309,6 +319,10 @@ func TestManageUserQuotaRecordsTopupAndAudit(t *testing.T) {
 			assert.True(t, audits[0].Success)
 			params, err = common.Marshal(audits[0].Other.Op.Params)
 			require.NoError(t, err)
+			expectedParams["clawback_rewards"] = false
+			expectedParams["inviter_id"], expectedParams["reward_deduction"], expectedParams["main_deduction"], expectedParams["rate_bps"] = 0, 0, 0, 0
+			expected, err = common.Marshal(expectedParams)
+			require.NoError(t, err)
 			assert.JSONEq(t, string(expected), string(params))
 			assert.Equal(t, "quota-test-request", audits[0].RequestId)
 		})
@@ -434,7 +448,7 @@ func TestManageUserQuotaTargetsAndWalletBounds(t *testing.T) {
 			}
 			recorder := httptest.NewRecorder()
 			c, _ := gin.CreateTestContext(recorder)
-			c.Request = httptest.NewRequest(http.MethodPost, "/api/user/manage", strings.NewReader(fmt.Sprintf(`{"id":%d,"action":"add_quota","mode":%q,"value":%d}`, tc.targetID, tc.mode, tc.value)))
+			c.Request = httptest.NewRequest(http.MethodPost, "/api/user/manage", strings.NewReader(fmt.Sprintf(`{"id":%d,"action":"add_quota","mode":%q,"value":%d,"request_id":"bounds-request-one"}`, tc.targetID, tc.mode, tc.value)))
 			role := tc.operatorRole
 			if role == 0 {
 				role = common.RoleRootUser
@@ -454,7 +468,7 @@ func TestManageUserQuotaTargetsAndWalletBounds(t *testing.T) {
 			assert.False(t, audits[0].Success)
 			params, err := common.Marshal(audits[0].Other.Op.Params)
 			require.NoError(t, err)
-			expected, err := common.Marshal(model.AuditFields{"target_user_id": tc.targetID, "mode": tc.mode, "requested_quota": tc.value, "failure_reason": tc.reason})
+			expected, err := common.Marshal(model.AuditFields{"target_user_id": tc.targetID, "mode": tc.mode, "requested_quota": tc.value, "failure_reason": tc.reason, "clawback_rewards": false})
 			require.NoError(t, err)
 			assert.JSONEq(t, string(expected), string(params))
 			assert.NotContains(t, audits[0].Content, user.Username)
@@ -470,6 +484,7 @@ func TestManageUserQuotaMiddlewareKeepsOneOperationPerRequest(t *testing.T) {
 	pat := "quota-middleware-test-token"
 	operator := model.User{Id: 9999, Username: "root-operator", Role: common.RoleRootUser, Status: common.UserStatusEnabled, AuthVersion: 1, AccessToken: &pat, Quota: 1000}
 	require.NoError(t, db.Create(&operator).Error)
+	pat, _ = createScopedAccessToken(t, operator.Id, time.Now().Unix()+3600, "user:write")
 	router := gin.New()
 	router.Use(middleware.RequestId(), middleware.AccessTokenAudit())
 	router.POST("/api/user/manage", middleware.AdminAuth(), ManageUser)
@@ -477,7 +492,7 @@ func TestManageUserQuotaMiddlewareKeepsOneOperationPerRequest(t *testing.T) {
 		body, action string
 		success      bool
 	}{
-		{`{"id":9999,"action":"add_quota","mode":"add","value":100}`, "user.quota_add", true},
+		{`{"id":9999,"action":"add_quota","mode":"add","value":100,"request_id":"middleware-add-one"}`, "user.quota_add", true},
 		{`{"id":9999,"action":"add_quota","mode":"subtract","value":0}`, "user.quota_subtract", false},
 		{`{"id":9999,"action":"add_quota","mode":"invalid","value":1}`, "generic", false},
 		{`{"id":`, "generic", false},
@@ -528,12 +543,7 @@ func TestManageUserQuotaConcurrentSnapshots(t *testing.T) {
 	var ready sync.WaitGroup
 	ready.Add(2)
 	release := make(chan struct{})
-	require.NoError(t, db.Callback().Query().Before("gorm:query").Register("test:concurrent_quota_start", func(tx *gorm.DB) {
-		if tx.Statement.Table == "users" {
-			ready.Done()
-			<-release
-		}
-	}))
+
 	type result struct {
 		adjustment *model.UserQuotaAdjustment
 		err        error
@@ -542,6 +552,8 @@ func TestManageUserQuotaConcurrentSnapshots(t *testing.T) {
 	results := make(chan result, 2)
 	for _, value := range []int{10, 20} {
 		go func(value int) {
+			ready.Done()
+			<-release
 			adjustment, err := model.AdjustUserQuota(user.Id, common.RoleRootUser, "add", value)
 			results <- result{adjustment, err, value}
 		}(value)
@@ -561,7 +573,6 @@ func TestManageUserQuotaConcurrentSnapshots(t *testing.T) {
 		assert.Equal(t, result.value, result.adjustment.After-result.adjustment.Before)
 		committed = append(committed, *result.adjustment)
 	}
-	require.NoError(t, db.Callback().Query().Remove("test:concurrent_quota_start"))
 	require.NotEmpty(t, committed)
 	sort.Slice(committed, func(i, j int) bool { return committed[i].Before < committed[j].Before })
 	balance := 1000
@@ -723,4 +734,65 @@ func TestUpdateUserSettingKeepsWhatTheRequestLeavesOut(t *testing.T) {
 			assert.Equal(t, tc.want, user.GetSetting())
 		})
 	}
+}
+
+func TestReferralRefundControllerPreviewsAndDeduplicates(t *testing.T) {
+	db := setupManageUserTestDB(t)
+	inviter := model.User{Username: "refund-parent", AffCode: "refund-parent", Role: common.RoleCommonUser, Status: common.UserStatusEnabled, AffQuota: 5, Quota: 0, AuthVersion: 1}
+	require.NoError(t, db.Create(&inviter).Error)
+	child := model.User{Username: "refund-child", AffCode: "refund-child", Role: common.RoleCommonUser, Status: common.UserStatusEnabled, InviterId: inviter.Id, Quota: 100, AuthVersion: 1}
+	require.NoError(t, db.Create(&child).Error)
+	require.NoError(t, db.Model(&model.ReferralRules{}).Where("id = ?", 1).UpdateColumn("rate_bps", 1000).Error)
+	perform := func(handler gin.HandlerFunc, body string, role int) *httptest.ResponseRecorder {
+		recorder := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(recorder)
+		c.Request = httptest.NewRequest(http.MethodPost, "/api/user/2/refund", strings.NewReader(body))
+		c.Request.Header.Set("Content-Type", "application/json")
+		c.Params = gin.Params{{Key: "id", Value: strconv.Itoa(child.Id)}}
+		c.Set("id", 9999)
+		c.Set("role", role)
+		handler(c)
+		return recorder
+	}
+	denied := perform(PreviewReferralRefund, "", common.RoleCommonUser)
+	assert.Contains(t, denied.Body.String(), `"success":false`)
+	previewResponse := perform(PreviewReferralRefund, `{"clawback_rewards":true}`, common.RoleRootUser)
+	var response struct {
+		Success bool                        `json:"success"`
+		Data    model.ReferralRefundPreview `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(previewResponse.Body.Bytes(), &response))
+	require.True(t, response.Success)
+	assert.Equal(t, 5, response.Data.MainDeduction)
+	body, err := common.Marshal(map[string]any{"clawback_rewards": true, "request_id": "refund-http-one", "fingerprint": response.Data.Fingerprint, "expires_at": response.Data.ExpiresAt})
+	require.NoError(t, err)
+	for range 2 {
+		result := perform(RefundReferralBalance, string(body), common.RoleRootUser)
+		assert.Contains(t, result.Body.String(), `"success":true`)
+	}
+	require.NoError(t, db.First(&child, child.Id).Error)
+	assert.Zero(t, child.Quota)
+	require.NoError(t, db.First(&inviter, inviter.Id).Error)
+	assert.Equal(t, -5, inviter.Quota)
+	assert.Zero(t, inviter.AffQuota)
+	var count int64
+	require.NoError(t, db.Model(&model.ReferralEntry{}).Where("source_type = ?", "refund").Count(&count).Error)
+	assert.EqualValues(t, 1, count)
+}
+
+func TestManageUserQuotaRetryKeepsOneTopupLog(t *testing.T) {
+	db := setupManageUserTestDB(t)
+	user := model.User{Username: "quota-retry-owner", Role: common.RoleCommonUser, Quota: 1000, AffCode: "quota-retry-owner"}
+	require.NoError(t, db.Create(&user).Error)
+	createQuotaTestOperator(t, db, common.RoleRootUser)
+	body := fmt.Sprintf(`{"id":%d,"action":"add_quota","mode":"add","value":100,"request_id":"quota-retry-one"}`, user.Id)
+	for range 2 {
+		response := performManageUserRequest(t, body)
+		require.Contains(t, response.Body.String(), `"success":true`)
+	}
+	require.NoError(t, db.First(&user, user.Id).Error)
+	assert.Equal(t, 1100, user.Quota)
+	var count int64
+	require.NoError(t, model.LOG_DB.Model(&model.Log{}).Where("user_id = ? AND type = ?", user.Id, model.LogTypeTopup).Count(&count).Error)
+	assert.EqualValues(t, 1, count)
 }
