@@ -1,0 +1,162 @@
+name: Publish referral image to GHCR
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: referral-ghcr-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.repository == 'hanbao233xD/new-api' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      image: ${{ steps.metadata.outputs.image }}
+      tag: ${{ steps.metadata.outputs.tag }}
+      version: ${{ steps.metadata.outputs.version }}
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Resolve image and source version
+        id: metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          short_sha="${GITHUB_SHA:0:12}"
+          echo "image=ghcr.io/${owner}/new-api-referral" >> "$GITHUB_OUTPUT"
+          echo "tag=sha-${short_sha}" >> "$GITHUB_OUTPUT"
+          echo "version=referral-${short_sha}" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ${{ needs.prepare.outputs.image }}
+      IMAGE_TAG: ${{ needs.prepare.outputs.tag }}
+      EXPECTED_VERSION: ${{ needs.prepare.outputs.version }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          persist-credentials: false
+      - name: Set version
+        run: printf '%s\n' "$EXPECTED_VERSION" > VERSION
+      - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c
+      - uses: docker/login-action@c99871dec2022cc055c062a10cc1a1310835ceb4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build native image
+        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a
+        with:
+          context: .
+          platforms: linux/${{ matrix.arch }}
+          load: true
+          push: false
+          provenance: false
+          tags: ${{ env.IMAGE }}:${{ env.IMAGE_TAG }}-${{ matrix.arch }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=AGPL-3.0-only
+            org.opencontainers.image.description=Self-hosted new-api with direct-inviter recharge rebates
+          cache-from: type=gha,scope=referral-${{ matrix.arch }}
+          cache-to: type=gha,scope=referral-${{ matrix.arch }},mode=max
+      - name: Verify startup and repeat migration
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run -d --name new-api-referral-smoke -p 127.0.0.1::3000 "$IMAGE:$IMAGE_TAG-$ARCH"
+          wait_for_status() {
+            local address
+            address="$(docker port new-api-referral-smoke 3000/tcp)"
+            for attempt in $(seq 1 60); do
+              if curl -fsS "http://${address}/api/status" > status.json && jq -e '.success == true and .data.version == env.EXPECTED_VERSION' status.json >/dev/null; then
+                return 0
+              fi
+              sleep 2
+            done
+            docker logs new-api-referral-smoke
+            return 1
+          }
+          wait_for_status
+          docker restart new-api-referral-smoke
+          wait_for_status
+          docker stop new-api-referral-smoke
+          docker cp new-api-referral-smoke:/data smoke-data
+          python3 - <<'PY'
+          import sqlite3
+          from pathlib import Path
+          database = Path('smoke-data/one-api.db')
+          assert database.is_file(), 'SQLite database is missing'
+          with sqlite3.connect(database) as connection:
+              tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+              expected_tables = {'referral_rules', 'referral_entries', 'referral_cache_delta'}
+              assert expected_tables <= tables, f'Missing tables: {expected_tables - tables}'
+              rules = connection.execute('SELECT enabled, rate_bps, format_version, version FROM referral_rules WHERE id = 1').fetchone()
+              assert rules == (0, 0, 3, 1), rules
+          print('Container startup, source version and repeated referral migration passed.')
+          PY
+      - name: Push verified image
+        shell: bash
+        run: docker push "$IMAGE:$IMAGE_TAG-$ARCH"
+      - name: Clean test container
+        if: always()
+        run: docker rm -f new-api-referral-smoke 2>/dev/null || true
+
+  publish:
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    env:
+      IMAGE: ${{ needs.prepare.outputs.image }}
+      IMAGE_TAG: ${{ needs.prepare.outputs.tag }}
+    steps:
+      - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c
+      - uses: docker/login-action@c99871dec2022cc055c062a10cc1a1310835ceb4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish verified multi-architecture image
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker buildx imagetools create \
+            -t "$IMAGE:$IMAGE_TAG" \
+            -t "$IMAGE:referral" \
+            "$IMAGE:$IMAGE_TAG-amd64" \
+            "$IMAGE:$IMAGE_TAG-arm64"
+          docker buildx imagetools inspect "$IMAGE:$IMAGE_TAG"
+          {
+            echo '### Published referral image'
+            echo "Source commit: $GITHUB_SHA"
+            echo "Versioned image: $IMAGE:$IMAGE_TAG"
+            echo "Update alias: $IMAGE:referral"
+            echo 'Platforms: linux/amd64, linux/arm64'
+            echo 'Both native images passed container startup and repeated SQLite migration checks.'
+          } >> "$GITHUB_STEP_SUMMARY"

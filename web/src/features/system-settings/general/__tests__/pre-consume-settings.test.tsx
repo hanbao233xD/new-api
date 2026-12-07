@@ -76,6 +76,20 @@ async function renderSettings() {
 }
 
 beforeEach(() => {
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: {
+      success: true,
+      data: {
+        enabled: false,
+        rate_bps: 0,
+        admin_enabled: false,
+        redemption_enabled: false,
+        online_enabled: false,
+        needs_review: false,
+        version: 1,
+      },
+    },
+  })
   vi.spyOn(api, 'put').mockResolvedValue({ data: { success: true } })
 })
 
