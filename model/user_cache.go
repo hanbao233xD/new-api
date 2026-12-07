@@ -14,22 +14,24 @@ import (
 const userCacheSchemaVersion = 2
 
 type UserBase struct {
-	Id             int    `json:"id"`
-	Group          string `json:"group"`
-	Email          string `json:"email"`
-	Quota          int    `json:"quota"`
-	Status         int    `json:"status"`
-	Role           int    `json:"role"`
-	Username       string `json:"username"`
-	Setting        string `json:"setting"`
-	AuthVersion    int64  `json:"-"`
-	CacheSchema    int    `json:"-"`
-	CacheExpiresAt int64  `json:"-"`
-	CacheMAC       string `json:"-"`
+	ReferralVersion int64  `json:"-"`
+	Id              int    `json:"id"`
+	Group           string `json:"group"`
+	Email           string `json:"email"`
+	Quota           int    `json:"quota"`
+	Status          int    `json:"status"`
+	Role            int    `json:"role"`
+	Username        string `json:"username"`
+	Setting         string `json:"setting"`
+	AuthVersion     int64  `json:"-"`
+	CacheSchema     int    `json:"-"`
+	CacheExpiresAt  int64  `json:"-"`
+	CacheMAC        string `json:"-"`
 }
 
 func (user UserBase) cacheMAC() (string, error) {
 	user.Quota = 0
+	user.ReferralVersion = 0
 	return authCacheMAC(getUserCacheKey(user.Id), struct {
 		User           UserBase
 		AuthVersion    int64

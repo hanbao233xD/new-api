@@ -139,6 +139,8 @@ export type ManageUserAction =
 export type QuotaAdjustMode = 'add' | 'subtract' | 'override'
 
 export interface ManageUserQuotaPayload {
+  clawback_rewards?: boolean
+  request_id?: string
   id: number
   action: 'add_quota'
   mode: QuotaAdjustMode

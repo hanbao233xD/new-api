@@ -17,12 +17,15 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import i18next from 'i18next'
-import type { ChangeEvent } from 'react'
+import { useState, type BaseSyntheticEvent, type ChangeEvent } from 'react'
 import type { Resolver } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import * as z from 'zod'
 
+import { ErrorState } from '@/components/error-state'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
   Form,
@@ -36,6 +39,10 @@ import {
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { formatQuota } from '@/lib/format'
+import { handleServerError } from '@/lib/handle-server-error'
+import { getReferralRules, saveReferralRules } from '@/lib/referral'
+import { ROLE } from '@/lib/roles'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { FormDirtyIndicator } from '../components/form-dirty-indicator'
 import { FormNavigationGuard } from '../components/form-navigation-guard'
@@ -50,8 +57,29 @@ import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
 import { useSettingsForm } from '../hooks/use-settings-form'
 import { useUpdateOption } from '../hooks/use-update-option'
+import { ReferralSettingsSection } from './referral-settings-section'
 
 const quotaSchema = z.object({
+  referral: z.object({
+    enabled: z.boolean(),
+    rate_bps: z
+      .number({
+        error: () =>
+          i18next.t('Referral percentages must be between 0 and 100'),
+      })
+      .refine(
+        (value) => Number.isInteger(value) && value >= 0 && value <= 10000,
+        {
+          error: () =>
+            i18next.t('Referral percentages must be between 0 and 100'),
+        }
+      ),
+    admin_enabled: z.boolean(),
+    redemption_enabled: z.boolean(),
+    online_enabled: z.boolean(),
+    version: z.number().int(),
+    needs_review: z.boolean(),
+  }),
   QuotaForNewUser: z.coerce.number().min(0),
   QuotaForInviter: z.coerce.number().min(0),
   QuotaForInvitee: z.coerce.number().min(0),
@@ -72,7 +100,7 @@ const quotaSchema = z.object({
   }),
 })
 
-type QuotaFormValues = z.infer<typeof quotaSchema>
+export type QuotaFormValues = z.infer<typeof quotaSchema>
 type QuotaInputValue = number | ''
 
 function formatQuotaInputValue(value: QuotaInputValue): string {
@@ -80,16 +108,41 @@ function formatQuotaInputValue(value: QuotaInputValue): string {
 }
 
 type QuotaSettingsSectionProps = {
-  defaultValues: QuotaFormValues
+  defaultValues: Omit<QuotaFormValues, 'referral'>
   complianceConfirmed?: boolean
 }
 
-export function QuotaSettingsSection({
+export function QuotaSettingsSection(props: QuotaSettingsSectionProps) {
+  const { t } = useTranslation()
+  const query = useQuery({
+    queryKey: ['referral-rules'],
+    queryFn: getReferralRules,
+  })
+  if (query.isError) return <ErrorState onRetry={() => void query.refetch()} />
+  if (!query.data) return <p>{t('Loading...')}</p>
+  return (
+    <QuotaSettingsForm
+      defaultValues={{ ...props.defaultValues, referral: query.data }}
+      complianceConfirmed={props.complianceConfirmed}
+    />
+  )
+}
+
+function QuotaSettingsForm({
   defaultValues,
   complianceConfirmed = true,
-}: QuotaSettingsSectionProps) {
+}: {
+  defaultValues: QuotaFormValues
+  complianceConfirmed?: boolean
+}) {
   const { t } = useTranslation()
+  // Keep background option refreshes from replacing unsaved edits in this form.
+  const [formDefaults] = useState(defaultValues)
   const updateOption = useUpdateOption()
+  const client = useQueryClient()
+  const canEditReferral = useAuthStore(
+    (state) => state.auth.user?.role === ROLE.SUPER_ADMIN
+  )
   const handleNumberChange =
     (onChange: (value: QuotaInputValue) => void) =>
     (event: ChangeEvent<HTMLInputElement>) => {
@@ -104,16 +157,34 @@ export function QuotaSettingsSection({
         unknown,
         QuotaFormValues
       >,
-      defaultValues,
-      onSubmit: async (_data, changedFields) => {
+      defaultValues: formDefaults,
+      onSubmit: async (data, changedFields) => {
         for (const [key, value] of Object.entries(changedFields)) {
+          if (key.startsWith('referral.')) continue
           await updateOption.mutateAsync({
             key,
             value: value as string | number | boolean,
           })
         }
+        if (
+          canEditReferral &&
+          Object.keys(changedFields).some((key) => key.startsWith('referral.'))
+        ) {
+          const updated = await saveReferralRules(data.referral)
+          data.referral = updated
+          client.setQueryData(['referral-rules'], updated)
+          toast.success(t('Saved successfully'))
+        }
       },
     })
+
+  const saveSettings = async (event?: BaseSyntheticEvent) => {
+    try {
+      await handleSubmit(event)
+    } catch (error) {
+      handleServerError(error)
+    }
+  }
 
   return (
     <SettingsSection title={t('Quota Settings')}>
@@ -130,9 +201,9 @@ export function QuotaSettingsSection({
       ) : null}
 
       <Form {...form}>
-        <SettingsForm onSubmit={handleSubmit}>
+        <SettingsForm onSubmit={saveSettings}>
           <SettingsPageFormActions
-            onSave={handleSubmit}
+            onSave={saveSettings}
             isSaving={updateOption.isPending || isSubmitting}
           />
           <FormDirtyIndicator isDirty={isDirty} />
@@ -323,6 +394,10 @@ export function QuotaSettingsSection({
                   <FormMessage />
                 </FormItem>
               )}
+            />
+            <ReferralSettingsSection
+              form={form}
+              disabled={isSubmitting || updateOption.isPending}
             />
           </SettingsFormGrid>
         </SettingsForm>

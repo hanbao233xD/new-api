@@ -29,15 +29,11 @@ import {
   parseQuotaFromDollars,
   quotaUnitsToDollars,
 } from '@/lib/format'
-import {
-  DEFAULT_CURRENCY_CONFIG,
-  useSystemConfigStore,
-} from '@/stores/system-config-store'
 
 interface TransferDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onConfirm: (amount: number) => Promise<boolean>
+  onConfirm: (amount: number, all?: boolean) => Promise<boolean>
   availableQuota: number
   transferring: boolean
 }
@@ -50,32 +46,30 @@ export function TransferDialog({
   transferring,
 }: TransferDialogProps) {
   const { t } = useTranslation()
-  const currencyConfig = useSystemConfigStore((state) => state.config.currency)
-  const minimumQuota = Math.ceil(
-    currencyConfig.quotaPerUnit > 0
-      ? currencyConfig.quotaPerUnit
-      : DEFAULT_CURRENCY_CONFIG.quotaPerUnit
-  )
+  const minimumQuota = 1
   const minimumAmount = quotaUnitsToDollars(minimumQuota)
   const maximumAmount = quotaUnitsToDollars(availableQuota)
   const [amount, setAmount] = useState(minimumAmount)
+  const [all, setAll] = useState(false)
   const transferQuota = parseQuotaFromDollars(amount)
-  const canTransfer =
-    Number.isFinite(amount) &&
-    transferQuota >= minimumQuota &&
-    transferQuota <= availableQuota
+  const canTransfer = all
+    ? availableQuota > 0
+    : Number.isFinite(amount) &&
+      transferQuota >= minimumQuota &&
+      transferQuota <= availableQuota
 
   useEffect(() => {
     if (open) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setAmount(minimumAmount)
+      setAll(false)
     }
   }, [minimumAmount, open])
 
   const handleConfirm = async () => {
     if (!canTransfer) return
 
-    const success = await onConfirm(transferQuota)
+    const success = await onConfirm(all ? 0 : transferQuota, all)
     if (success) {
       onOpenChange(false)
     }
@@ -132,12 +126,26 @@ export function TransferDialog({
             id='transfer-amount'
             type='number'
             value={amount}
-            onChange={(e) => setAmount(Number(e.target.value))}
+            onChange={(e) => {
+              setAmount(Number(e.target.value))
+              setAll(false)
+            }}
             min={minimumAmount}
             max={maximumAmount}
-            step={minimumAmount}
+            step='any'
             className='font-mono text-lg'
           />
+          <Button
+            type='button'
+            variant='outline'
+            disabled={transferring || availableQuota <= 0}
+            onClick={() => {
+              setAll(true)
+              setAmount(maximumAmount)
+            }}
+          >
+            {t('Transfer all rewards')}
+          </Button>
           <p className='text-muted-foreground text-xs'>
             {t('Minimum:')} {formatQuota(minimumQuota)}
           </p>
