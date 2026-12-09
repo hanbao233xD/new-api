@@ -16,8 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { DeepSeek, Google, OpenAI } from '@lobehub/icons'
 import { useRef, useEffect, useCallback } from 'react'
-import { useTranslation } from 'react-i18next'
 
 interface CounterProps {
   end: number
@@ -55,12 +55,6 @@ function Counter(props: CounterProps) {
     const el = ref.current
     if (!el) return
 
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
-    if (mq.matches) {
-      el.textContent = `${prefix}${formatValue(end)}${suffix}`
-      return
-    }
-
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting && !startedRef.current) {
@@ -69,12 +63,12 @@ function Counter(props: CounterProps) {
           observer.unobserve(el)
         }
       },
-      { threshold: 0.5 }
+      { threshold: 0.2 }
     )
 
     observer.observe(el)
     return () => observer.disconnect()
-  }, [animate, end, prefix, suffix, formatValue])
+  }, [animate])
 
   return (
     <span ref={ref} className='tabular-nums'>
@@ -87,40 +81,53 @@ interface StatsProps {
   className?: string
 }
 
-interface StatItem {
-  end: number
-  suffix: string
-  label: string
-  decimals?: number
-}
-
 export function Stats(_props: StatsProps) {
-  const { t } = useTranslation()
-
-  const stats: StatItem[] = [
-    { end: 50, suffix: '+', label: t('upstream services integrated') },
-    { end: 100, suffix: '+', label: t('model billing support') },
-    { end: 50, suffix: '+', label: t('compatible API routes') },
-    { end: 10, suffix: '+', label: t('scheduling controls') },
-  ]
-
   return (
     <div className='border-border/40 bg-muted/10 relative z-10 border-y'>
       <div className='mx-auto max-w-6xl px-6 py-10 md:py-12'>
-        <div className='grid grid-cols-2 gap-8 md:grid-cols-4 md:gap-12'>
-          {stats.map((s) => (
+        <div className='grid grid-cols-1 gap-8 md:grid-cols-3 md:gap-12'>
+          <div className='flex flex-col items-center text-center'>
+            <span className='text-2xl font-bold tracking-tight md:text-3xl'>
+              <Counter end={3000} suffix='+' />
+            </span>
+            <span className='text-muted-foreground mt-1.5 text-xs'>
+              服务用户
+            </span>
+          </div>
+
+          <div className='flex flex-col items-center text-center'>
+            <span className='inline-flex items-baseline gap-1.5 text-2xl font-bold tracking-tight md:text-3xl'>
+              <Counter end={3000000000} suffix='+' />
+              <span className='text-muted-foreground text-sm font-medium md:text-base'>
+                Tokens
+              </span>
+            </span>
+            <span className='text-muted-foreground mt-1.5 text-xs'>
+              日均调用量
+            </span>
+          </div>
+
+          <div className='flex flex-col items-center text-center'>
             <div
-              key={s.label}
-              className='flex flex-col items-center text-center'
+              aria-label='OpenAI, Google, DeepSeek'
+              className='flex min-h-8 items-center justify-center gap-3.5 md:min-h-9'
             >
-              <span className='text-2xl font-bold tracking-tight md:text-3xl'>
-                <Counter end={s.end} suffix={s.suffix} decimals={s.decimals} />
-              </span>
-              <span className='text-muted-foreground mt-1.5 text-xs'>
-                {s.label}
-              </span>
+              <OpenAI
+                size={26}
+                className='shrink-0 text-[#10a37f]'
+                aria-hidden='true'
+              />
+              <Google.Color size={26} className='shrink-0' aria-hidden='true' />
+              <DeepSeek.Color
+                size={26}
+                className='shrink-0'
+                aria-hidden='true'
+              />
             </div>
-          ))}
+            <span className='text-muted-foreground mt-1.5 text-xs'>
+              支持模型
+            </span>
+          </div>
         </div>
       </div>
     </div>
