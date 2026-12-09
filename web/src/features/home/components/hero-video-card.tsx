@@ -67,29 +67,30 @@ export function HeroVideoCard(props: HeroVideoCardProps) {
             type='button'
             onClick={handlePlay}
             aria-label='播放视频：初来乍到？30s了解LittleAPI'
-            className='group absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center'
+            className='group absolute inset-0 flex flex-col justify-end text-left'
           >
             <img
               src={INTRO_VIDEO_POSTER}
               alt=''
               aria-hidden='true'
-              className='absolute inset-0 size-full object-cover'
+              className='absolute inset-0 size-full object-cover transition-transform duration-500 group-hover:scale-[1.02]'
             />
             <span
               aria-hidden='true'
-              className='absolute inset-0 bg-gradient-to-t from-black/75 via-black/45 to-black/30 backdrop-blur-[1px] transition-colors duration-300 group-hover:via-black/35'
+              className='absolute inset-0 bg-gradient-to-t from-zinc-950/75 via-zinc-950/10 to-transparent transition-opacity duration-300 group-hover:opacity-90'
             />
 
-            <span className='relative z-10 flex size-16 items-center justify-center rounded-full bg-white/95 text-zinc-950 shadow-[0_0_40px_rgba(139,92,246,0.45)] transition-transform duration-300 group-hover:scale-110 sm:size-20'>
-              <Play className='ml-1 size-7 fill-current sm:size-8' />
-            </span>
-
-            <span className='relative z-10 space-y-1.5'>
-              <span className='block text-xl font-bold tracking-tight text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.7)] sm:text-2xl md:text-[28px]'>
-                初来乍到？30s了解LittleAPI
+            <span className='relative z-10 flex w-full items-center justify-between gap-4 border-t border-white/15 bg-zinc-950/82 px-5 py-3.5 backdrop-blur-md transition-colors duration-300 group-hover:bg-zinc-950/90 sm:px-6 sm:py-4'>
+              <span className='min-w-0 space-y-0.5'>
+                <span className='block truncate text-base font-bold tracking-tight text-white sm:text-xl'>
+                  初来乍到？30s了解LittleAPI
+                </span>
+                <span className='block text-xs font-medium text-zinc-300'>
+                  点击播放介绍视频
+                </span>
               </span>
-              <span className='inline-flex items-center rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-white/90 backdrop-blur-md'>
-                点击播放介绍视频
+              <span className='flex size-11 shrink-0 items-center justify-center rounded-full bg-white text-zinc-950 shadow-[0_0_24px_rgba(139,92,246,0.45)] transition-transform duration-300 group-hover:scale-110 sm:size-12'>
+                <Play className='ml-0.5 size-5 fill-current sm:size-6' />
               </span>
             </span>
           </button>
