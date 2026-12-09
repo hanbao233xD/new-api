@@ -29,6 +29,8 @@ export type ReferralRules = {
   version: number
 }
 
+export type ReferralInfo = Pick<ReferralRules, 'enabled' | 'rate_bps'>
+
 export type RefundPreview = {
   clawback_rewards: boolean
   user_id: number
@@ -59,6 +61,11 @@ export type ReferralEntry = {
   rule_version: number
   status: string
   created_at: number
+}
+
+export async function getReferralInfo(): Promise<ReferralInfo> {
+  return requireServerSuccess((await api.get('/api/user/referral/info')).data)
+    .data
 }
 
 export async function getReferralRules(): Promise<ReferralRules> {

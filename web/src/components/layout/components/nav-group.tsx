@@ -113,8 +113,18 @@ export function NavGroup({ title, items }: NavGroupProps) {
 /**
  * Navigation badge component
  */
-function NavBadge({ children }: { children: ReactNode }) {
-  return <Badge className='shrink-0 px-1 py-0 text-xs'>{children}</Badge>
+function NavBadge(props: { children: ReactNode; variant?: 'promotion' }) {
+  if (props.variant === 'promotion') {
+    return (
+      <Badge
+        variant='outline'
+        className='absolute end-1 top-0.5 h-4 shrink-0 rounded-[4px] border border-red-500 bg-red-500 px-1 py-0 text-[9px] leading-none text-white group-data-[collapsible=icon]:hidden'
+      >
+        {props.children}
+      </Badge>
+    )
+  }
+  return <Badge className='shrink-0 px-1 py-0 text-xs'>{props.children}</Badge>
 }
 
 /**
@@ -125,6 +135,7 @@ function SidebarMenuLink({ item, href }: { item: NavLink; href: string }) {
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
+        className={item.badgeVariant === 'promotion' ? 'pe-20' : undefined}
         isActive={checkIsActive(href, item)}
         tooltip={item.title}
         render={
@@ -137,7 +148,9 @@ function SidebarMenuLink({ item, href }: { item: NavLink; href: string }) {
       >
         {item.icon && <item.icon className='shrink-0' />}
         <span className='min-w-0 flex-1 truncate'>{item.title}</span>
-        {item.badge && <NavBadge>{item.badge}</NavBadge>}
+        {item.badge && (
+          <NavBadge variant={item.badgeVariant}>{item.badge}</NavBadge>
+        )}
       </SidebarMenuButton>
     </SidebarMenuItem>
   )

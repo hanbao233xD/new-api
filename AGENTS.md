@@ -2,6 +2,14 @@
 
 Keep replies to what the task needs; leave out unrequested asides and suggestions.
 
+## Agent Test Execution Scope
+
+- Run tests only when the user explicitly requests them. This includes focused tests, full suites, regression tests and browser verification. Completing ordinary edits or preparing to merge into `main` does not independently authorize testing. This rule takes precedence over broader testing requirements elsewhere in these instructions.
+- During ordinary development, make the requested edits and inspect the relevant code. Do not launch testing or validation sub-agents without an explicit request.
+- When checks are requested, keep them within the requested scope and reuse applicable successful results for unchanged code instead of repeating them.
+- When the user requests independent tests or regression checks, prefer a sub-agent using `gpt-6-luna`. If that model is unavailable, tell the user and do not call another model Luna.
+- These rules govern agent-initiated checks; existing GitHub Actions workflows remain unchanged.
+
 ## Overview
 
 This is an AI API gateway/proxy built with Go. It aggregates 40+ upstream AI providers (OpenAI, Claude, Gemini, Azure, AWS Bedrock, etc.) behind a unified API, with user management, billing, rate limiting, and an admin dashboard.

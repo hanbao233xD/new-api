@@ -81,6 +81,7 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"POST /api/user/passkey/verify/finish":         accessTokenAnyRule,
 	"DELETE /api/user/passkey":                     accessTokenScopeRule("account_security:write"),
 	"GET /api/user/referral/entries":               accessTokenScopeRule("wallet:read"),
+	"GET /api/user/referral/info":                  accessTokenScopeRule("wallet:read"),
 	"GET /api/user/referral/rules":                 accessTokenScopeRule("billing:read"),
 	"PUT /api/user/referral/rules":                 accessTokenScopeRule("billing:write"),
 	"POST /api/user/:id/refund/preview":            accessTokenScopeRule("user:write"),
