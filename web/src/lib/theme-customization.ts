@@ -112,11 +112,18 @@ export type ThemeCustomization = {
 }
 
 export const DEFAULT_THEME_CUSTOMIZATION: ThemeCustomization = {
-  preset: 'default',
+  preset: 'ocean-breeze',
   font: 'default',
-  radius: 'default',
+  radius: 'md',
   scale: 'default',
   contentLayout: 'full',
+}
+
+export const DARK_THEME_CUSTOMIZATION: ThemeCustomization = {
+  ...DEFAULT_THEME_CUSTOMIZATION,
+  preset: 'anthropic',
+  font: 'sans',
+  radius: 'default',
 }
 
 export const THEME_PRESET_VALUES = new Set(
