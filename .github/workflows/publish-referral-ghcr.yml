@@ -1,8 +1,8 @@
-name: Publish referral image to GHCR
+name: Publish branch images to GHCR
 
 on:
   push:
-    branches: [main]
+    branches: ['**']
   workflow_dispatch:
 
 permissions:
@@ -14,11 +14,12 @@ concurrency:
 
 jobs:
   prepare:
-    if: github.repository == 'hanbao233xD/new-api' && github.ref == 'refs/heads/main'
+    if: github.repository == 'hanbao233xD/new-api' && startsWith(github.ref, 'refs/heads/')
     runs-on: ubuntu-latest
     outputs:
       image: ${{ steps.metadata.outputs.image }}
       tag: ${{ steps.metadata.outputs.tag }}
+      branch_tag: ${{ steps.metadata.outputs.branch_tag }}
       version: ${{ steps.metadata.outputs.version }}
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
@@ -32,8 +33,11 @@ jobs:
           set -euo pipefail
           owner="${GITHUB_REPOSITORY_OWNER,,}"
           short_sha="${GITHUB_SHA:0:12}"
+          branch_slug="$(printf '%s' "$GITHUB_REF_NAME" | LC_ALL=C tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9_.-]+/-/g; s/^[.-]+//; s/[.-]+$//' | cut -c1-90)"
+          branch_hash="$(printf '%s' "$GITHUB_REF_NAME" | sha256sum | cut -c1-8)"
           echo "image=ghcr.io/${owner}/new-api-referral" >> "$GITHUB_OUTPUT"
           echo "tag=sha-${short_sha}" >> "$GITHUB_OUTPUT"
+          echo "branch_tag=branch-${branch_slug:-unnamed}-${branch_hash}" >> "$GITHUB_OUTPUT"
           echo "version=referral-${short_sha}" >> "$GITHUB_OUTPUT"
 
   build:
@@ -135,6 +139,7 @@ jobs:
     env:
       IMAGE: ${{ needs.prepare.outputs.image }}
       IMAGE_TAG: ${{ needs.prepare.outputs.tag }}
+      BRANCH_TAG: ${{ needs.prepare.outputs.branch_tag }}
     steps:
       - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c
       - uses: docker/login-action@c99871dec2022cc055c062a10cc1a1310835ceb4
@@ -146,9 +151,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          docker buildx imagetools create \
-            -t "$IMAGE:$IMAGE_TAG" \
-            -t "$IMAGE:referral" \
+          tags=(-t "$IMAGE:$IMAGE_TAG" -t "$IMAGE:$BRANCH_TAG")
+          if [[ "$GITHUB_REF" == 'refs/heads/main' ]]; then
+            tags+=(-t "$IMAGE:referral")
+          fi
+          docker buildx imagetools create "${tags[@]}" \
             "$IMAGE:$IMAGE_TAG-amd64" \
             "$IMAGE:$IMAGE_TAG-arm64"
           docker buildx imagetools inspect "$IMAGE:$IMAGE_TAG"
@@ -156,7 +163,10 @@ jobs:
             echo '### Published referral image'
             echo "Source commit: $GITHUB_SHA"
             echo "Versioned image: $IMAGE:$IMAGE_TAG"
-            echo "Update alias: $IMAGE:referral"
+            echo "Branch update alias: $IMAGE:$BRANCH_TAG"
+            if [[ "$GITHUB_REF" == 'refs/heads/main' ]]; then
+              echo "Main update alias: $IMAGE:referral"
+            fi
             echo 'Platforms: linux/amd64, linux/arm64'
             echo 'Both native images passed container startup and repeated SQLite migration checks.'
           } >> "$GITHUB_STEP_SUMMARY"

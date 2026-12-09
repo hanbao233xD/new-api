@@ -35,6 +35,7 @@ import { ROLE } from '@/lib/roles'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
+import { FloatingQqFeedback } from './components/floating-qq-feedback'
 import { ModelsChartPreferences } from './components/models/models-chart-preferences'
 import { ModelsFilter } from './components/models/models-filter-dialog'
 import { OverviewDashboard } from './components/overview/overview-dashboard'
@@ -323,11 +324,17 @@ export function Dashboard() {
   const sectionActions = modelActions ?? flowActions
 
   if (activeSection === 'overview') {
-    return <OverviewDashboard />
+    return (
+      <>
+        <OverviewDashboard />
+        <FloatingQqFeedback />
+      </>
+    )
   }
 
   return (
-    <SectionPageLayout>
+    <>
+      <SectionPageLayout>
       <SectionPageLayout.Title>{t(meta.titleKey)}</SectionPageLayout.Title>
       <SectionPageLayout.Content>
         <div className='space-y-3 sm:space-y-4'>
@@ -418,6 +425,8 @@ export function Dashboard() {
           )}
         </div>
       </SectionPageLayout.Content>
-    </SectionPageLayout>
+      </SectionPageLayout>
+      <FloatingQqFeedback />
+    </>
   )
 }

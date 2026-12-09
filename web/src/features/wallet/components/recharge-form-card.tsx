@@ -53,6 +53,9 @@ import type {
 } from '../types'
 import { CreemProductsSection } from './creem-products-section'
 
+// 控制是否显示「添加资金」上半部分的在线充值区域（默认关闭，仅保留兑换码部分）
+const SHOW_ONLINE_TOPUP_SECTION = false
+
 interface RechargeFormCardProps {
   topupInfo: TopupInfo | null
   presetAmounts: PresetAmount[]
@@ -217,7 +220,8 @@ export function RechargeFormCard({
       contentClassName='space-y-4 sm:space-y-6'
     >
       {/* Online Topup Section */}
-      {hasAnyTopup ? (
+      {SHOW_ONLINE_TOPUP_SECTION &&
+        (hasAnyTopup ? (
         <div className='space-y-4 sm:space-y-6'>
           {hasConfigurableTopup && (
             <>
@@ -495,10 +499,11 @@ export function RechargeFormCard({
             )}
           </AlertDescription>
         </Alert>
-      )}
+        ))}
 
       {/* Creem Products Section */}
-      {enableCreemTopup &&
+      {SHOW_ONLINE_TOPUP_SECTION &&
+        enableCreemTopup &&
         Array.isArray(creemProducts) &&
         creemProducts.length > 0 &&
         onCreemProductSelect && (
@@ -515,7 +520,12 @@ export function RechargeFormCard({
 
       {/* Redemption Code Section */}
       {redemptionEnabled ? (
-        <div className='space-y-2.5 border-t pt-4 sm:space-y-3 sm:pt-6'>
+        <div
+          className={cn(
+            'space-y-2.5 sm:space-y-3',
+            SHOW_ONLINE_TOPUP_SECTION && 'border-t pt-4 sm:pt-6'
+          )}
+        >
           <div className='flex items-center gap-2'>
             <IconBadge tone='warning' size='xs'>
               <Gift />
