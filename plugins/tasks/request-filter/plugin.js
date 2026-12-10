@@ -307,6 +307,7 @@ function compileRule(rule, id) {
   if (rule.type !== "regex") {
     return {
       id: id,
+      pattern: rule.pattern,
       keyword: caseSensitive ? rule.pattern : rule.pattern.toLowerCase(),
       caseSensitive: caseSensitive,
     };
@@ -335,9 +336,28 @@ function compileRules(config) {
   return compiled;
 }
 
-function matches(rule, text, lowered) {
-  if (rule.regex) return rule.regex.test(text);
-  return (rule.caseSensitive ? text : lowered).includes(rule.keyword);
+// matchedText returns the text of text that rule matches, or null: the
+// pattern of a keyword rule as written, the match of a regular expression.
+function matchedText(rule, text, lowered) {
+  if (rule.regex) {
+    const found = rule.regex.exec(text);
+    return found ? found[0] : null;
+  }
+  return (rule.caseSensitive ? text : lowered).includes(rule.keyword) ? rule.pattern : null;
+}
+
+// The host takes at most 10 matched texts of 1 to 64 characters.
+const MAX_MATCHED = 10;
+const MAX_MATCHED_CHARS = 64;
+
+function matchedList(texts) {
+  const list = [];
+  for (const text of texts) {
+    const clipped = Array.from(text).slice(0, MAX_MATCHED_CHARS).join("");
+    if (clipped !== "" && !list.includes(clipped)) list.push(clipped);
+    if (list.length === MAX_MATCHED) break;
+  }
+  return list;
 }
 
 // The keyword list stays in Go: a hook reads ctx.config.keywords as
@@ -346,14 +366,16 @@ function hasKeywords(config) {
   return isObject(config.keywords) && config.keywords.count > 0;
 }
 
-// firstMatch returns the id of the first rule that matches one of texts,
-// "keywords" when only the keyword list does, or "".
+// firstMatch returns the first rule that matches one of texts as {ruleId,
+// matched}, ruleId "keywords" when only the keyword list does, or null.
+// matched is the text that matched: the rule's, or the keywords found.
 function firstMatch(config, rules, texts) {
   if (rules.length > 0) {
     const lowered = texts.map((text) => text.toLowerCase());
     for (const rule of rules) {
       for (let i = 0; i < texts.length; i++) {
-        if (matches(rule, texts[i], lowered[i])) return rule.id;
+        const text = matchedText(rule, texts[i], lowered[i]);
+        if (text !== null) return { ruleId: rule.id, matched: matchedList([text]) };
       }
     }
   }
@@ -361,9 +383,9 @@ function firstMatch(config, rules, texts) {
   // keyword that none of them holds.
   if (hasKeywords(config) && texts.length > 0) {
     const found = utils.keywords("keywords", texts.join("\n"), { caseSensitive: config.keywordsCaseSensitive === true });
-    if (found.length > 0) return "keywords";
+    if (found.length > 0) return { ruleId: "keywords", matched: matchedList(found) };
   }
-  return "";
+  return null;
 }
 
 // The text of the request's documents: text, PDF and DOCX files, as far as
@@ -385,10 +407,11 @@ function check(ctx, req, attachments) {
   const config = ctx.config || {};
   const rules = compileRules(config);
   if (rules.length === 0 && !hasKeywords(config)) return { action: "continue" };
-  let ruleId = firstMatch(config, rules, collectTexts(req.body, ctx.format));
-  if (ruleId === "" && attachments) ruleId = firstMatch(config, rules, attachmentTexts());
-  if (ruleId === "") return { action: "continue" };
-  const result = { action: "reject", code: "request_filtered", ruleId: ruleId };
+  let match = firstMatch(config, rules, collectTexts(req.body, ctx.format));
+  if (match === null && attachments) match = firstMatch(config, rules, attachmentTexts());
+  if (match === null) return { action: "continue" };
+  const result = { action: "reject", code: "request_filtered", ruleId: match.ruleId };
+  if (match.matched.length > 0) result.matched = match.matched;
   if (config.message) result.message = config.message;
   return result;
 }
@@ -430,9 +453,9 @@ export function reply(ctx, res) {
   if (rules.length === 0 && !hasKeywords(config)) return { action: "pass" };
   for (const output of res.outputs) {
     if (output.text === "") continue;
-    const ruleId = firstMatch(config, rules, [output.text]);
-    if (ruleId === "") continue;
-    const result = { action: "stop", code: "request_filtered", findings: [{ rule: ruleId, count: 1 }] };
+    const match = firstMatch(config, rules, [output.text]);
+    if (match === null) continue;
+    const result = { action: "stop", code: "request_filtered", findings: [{ rule: match.ruleId, count: 1 }] };
     if (config.message) result.message = config.message;
     return result;
   }
