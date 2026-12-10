@@ -243,6 +243,13 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"DELETE /api/redemption/invalid": accessTokenScopeRule("redemption:write"),
 	"DELETE /api/redemption/:id":     accessTokenScopeRule("redemption:write"),
 
+	// router/api-router.go: /api/risk_control
+	"GET /api/risk_control/events":          accessTokenScopeRule("log:read"),
+	"GET /api/risk_control/events/:id":      accessTokenScopeRule("log:read"),
+	"GET /api/risk_control/tokens":          accessTokenScopeRule("user:read"),
+	"GET /api/risk_control/users":           accessTokenScopeRule("user:read"),
+	"POST /api/risk_control/counters/reset": accessTokenScopeRule("user:write"),
+
 	// router/api-router.go: /api/audit, /api/log, /api/data
 	"GET /api/audit/self":                       accessTokenScopeRule("usage:read"),
 	"GET /api/log/":                             accessTokenScopeRule("log:read"),

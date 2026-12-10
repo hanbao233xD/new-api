@@ -333,6 +333,15 @@ func SetApiRouter(router *gin.Engine) {
 			redemptionRoute.DELETE("/invalid", controller.DeleteInvalidRedemption)
 			redemptionRoute.DELETE("/:id", controller.DeleteRedemption)
 		}
+		riskControlRoute := apiRouter.Group("/risk_control")
+		riskControlRoute.Use(middleware.DisableCache(), middleware.AdminAuth())
+		{
+			riskControlRoute.GET("/events", controller.GetRiskControlEvents)
+			riskControlRoute.GET("/events/:id", controller.GetRiskControlEvent)
+			riskControlRoute.GET("/tokens", controller.GetRiskControlTokenStats)
+			riskControlRoute.GET("/users", controller.GetRiskControlUserStats)
+			riskControlRoute.POST("/counters/reset", controller.ResetRiskControlCounter)
+		}
 		handlePermissionRoute(apiRouter.Group("", middleware.DisableCache(), middleware.AdminAuth()), http.MethodGet, "/audit", authz.AuditRead, controller.GetAuditLogs)
 		apiRouter.GET("/audit/self", middleware.DisableCache(), middleware.UserAuth(), controller.GetAuditLogs)
 		logRoute := apiRouter.Group("/log")
