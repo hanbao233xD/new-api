@@ -249,6 +249,8 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"GET /api/risk_control/tokens":          accessTokenScopeRule("user:read"),
 	"GET /api/risk_control/users":           accessTokenScopeRule("user:read"),
 	"POST /api/risk_control/counters/reset": accessTokenScopeRule("user:write"),
+	"GET /api/risk_control/self/events":     accessTokenScopeRule("usage:read"),
+	"GET /api/risk_control/self/events/:id": accessTokenScopeRule("usage:read"),
 
 	// router/api-router.go: /api/audit, /api/log, /api/data
 	"GET /api/audit/self":                       accessTokenScopeRule("usage:read"),

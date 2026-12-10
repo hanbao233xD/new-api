@@ -187,9 +187,15 @@ type RiskControlEventDetail struct {
 	Expired     bool   `json:"expired"`
 }
 
-func GetRiskControlEventDetail(id int) (*RiskControlEventDetail, error) {
+// GetRiskControlEventDetail reads an event and its request text. A userId
+// above 0 limits it to that user's events: another user's event is not found.
+func GetRiskControlEventDetail(id int, userId int) (*RiskControlEventDetail, error) {
 	var detail RiskControlEventDetail
-	if err := DB.First(&detail.RiskControlEvent, id).Error; err != nil {
+	tx := DB.Where("id = ?", id)
+	if userId > 0 {
+		tx = tx.Where("user_id = ?", userId)
+	}
+	if err := tx.First(&detail.RiskControlEvent).Error; err != nil {
 		return nil, err
 	}
 	var payload RiskControlPayload

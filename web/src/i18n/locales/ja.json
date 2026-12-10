@@ -7906,6 +7906,8 @@
     "Sent when an API key is disabled, if email delivery is set up": "API キーが無効化されたときに送信します（メール送信の設定が必要）",
     "Email subject": "メールの件名",
     "Email content": "メールの本文",
-    "{name} is replaced with the API key name": "{name} は API キー名に置き換えられます"
+    "{name} is replaced with the API key name": "{name} は API キー名に置き換えられます",
+    "Risk management": "リスク管理設定",
+    "Review your blocked requests.": "ブロックされた自分のリクエストを確認します。"
   }
 }

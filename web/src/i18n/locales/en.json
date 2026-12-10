@@ -7906,6 +7906,8 @@
     "Sent when an API key is disabled, if email delivery is set up": "Sent when an API key is disabled, if email delivery is set up",
     "Email subject": "Email subject",
     "Email content": "Email content",
-    "{name} is replaced with the API key name": "{name} is replaced with the API key name"
+    "{name} is replaced with the API key name": "{name} is replaced with the API key name",
+    "Risk management": "Risk management",
+    "Review your blocked requests.": "Review your blocked requests."
   }
 }

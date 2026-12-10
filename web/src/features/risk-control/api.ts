@@ -24,13 +24,21 @@ import type {
   RiskEvent,
   RiskEventDetail,
   RiskEventQuery,
+  RiskScope,
   RiskStatQuery,
   RiskSubjectType,
   RiskTokenStat,
   RiskUserStat,
 } from './types'
 
+/** Administrators read every event; a user reads only their own. */
+const EVENTS_PATH: Record<RiskScope, string> = {
+  admin: '/api/risk_control/events',
+  self: '/api/risk_control/self/events',
+}
+
 export async function getRiskEvents(
+  scope: RiskScope,
   query: RiskEventQuery
 ): Promise<ApiResponse<PageData<RiskEvent>>> {
   const params = new URLSearchParams({
@@ -40,14 +48,15 @@ export async function getRiskEvents(
   if (query.word) params.set('word', query.word)
   if (query.user_id) params.set('user_id', query.user_id)
   if (query.token_id) params.set('token_id', query.token_id)
-  const res = await api.get(`/api/risk_control/events?${params.toString()}`)
+  const res = await api.get(`${EVENTS_PATH[scope]}?${params.toString()}`)
   return res.data
 }
 
 export async function getRiskEvent(
+  scope: RiskScope,
   id: number
 ): Promise<ApiResponse<RiskEventDetail>> {
-  const res = await api.get(`/api/risk_control/events/${id}`)
+  const res = await api.get(`${EVENTS_PATH[scope]}/${id}`)
   return res.data
 }
 

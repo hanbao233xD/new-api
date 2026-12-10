@@ -7906,6 +7906,8 @@
     "Sent when an API key is disabled, if email delivery is set up": "Gửi khi khóa API bị vô hiệu hóa, nếu đã thiết lập gửi email",
     "Email subject": "Tiêu đề email",
     "Email content": "Nội dung email",
-    "{name} is replaced with the API key name": "{name} được thay bằng tên khóa API"
+    "{name} is replaced with the API key name": "{name} được thay bằng tên khóa API",
+    "Risk management": "Quản lý rủi ro",
+    "Review your blocked requests.": "Xem các yêu cầu của bạn bị chặn."
   }
 }

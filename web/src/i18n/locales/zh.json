@@ -7906,6 +7906,8 @@
     "Sent when an API key is disabled, if email delivery is set up": "APIKEY 被禁用时发送，需要已配置邮件发送",
     "Email subject": "邮件标题",
     "Email content": "邮件内容",
-    "{name} is replaced with the API key name": "{name} 会替换为 APIKEY 名称"
+    "{name} is replaced with the API key name": "{name} 会替换为 APIKEY 名称",
+    "Risk management": "风控管理",
+    "Review your blocked requests.": "查看你被拦截的请求。"
   }
 }

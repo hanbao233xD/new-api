@@ -28,19 +28,22 @@ import { createServerError } from '@/lib/server-error-message'
 
 import { getRiskEvent } from '../api'
 import { RISK_QUERY_KEY, parseMatchedWords } from '../constants'
+import type { RiskScope } from '../types'
 
 type RiskEventDetailDialogProps = {
+  scope: RiskScope
   eventId: number | null
   onOpenChange: (open: boolean) => void
 }
 
 export function RiskEventDetailDialog(props: RiskEventDetailDialogProps) {
   const { t } = useTranslation()
+  const isAdmin = props.scope === 'admin'
   const { data, isLoading } = useQuery({
-    queryKey: [RISK_QUERY_KEY, 'event', props.eventId],
+    queryKey: [RISK_QUERY_KEY, props.scope, 'event', props.eventId],
     enabled: props.eventId !== null,
     queryFn: async () => {
-      const result = await getRiskEvent(props.eventId ?? 0)
+      const result = await getRiskEvent(props.scope, props.eventId ?? 0)
       if (!result.success || !result.data) {
         throw createServerError(result, t('Failed to load the request'))
       }
@@ -48,25 +51,32 @@ export function RiskEventDetailDialog(props: RiskEventDetailDialogProps) {
     },
   })
 
+  // A user is not shown which filter instance and rule blocked them.
   const rows = data
     ? [
         { label: t('Time'), value: formatTimestampToDate(data.created_at) },
-        { label: t('User'), value: `${data.username} (#${data.user_id})` },
+        isAdmin && {
+          label: t('User'),
+          value: `${data.username} (#${data.user_id})`,
+        },
         {
           label: t('API key'),
           value: `${data.token_name} (#${data.token_id})`,
         },
         { label: t('Model'), value: data.model },
         { label: t('Path'), value: data.path },
-        { label: t('Stage'), value: data.stage },
-        { label: t('Instance'), value: data.instance_name || data.instance_id },
-        { label: t('Rule'), value: data.rule_id },
+        isAdmin && { label: t('Stage'), value: data.stage },
+        isAdmin && {
+          label: t('Instance'),
+          value: data.instance_name || data.instance_id,
+        },
+        isAdmin && { label: t('Rule'), value: data.rule_id },
         {
           label: t('Blocked words'),
           value: parseMatchedWords(data.matched).join(', '),
         },
         { label: t('IP'), value: data.ip },
-      ]
+      ].filter((row) => row !== false)
     : []
 
   return (

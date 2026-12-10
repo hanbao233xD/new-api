@@ -167,7 +167,7 @@ export function RiskControlSection(props: RiskControlSectionProps) {
   ]
 
   return (
-    <SettingsSection title={t('Risk control')}>
+    <SettingsSection title={t('Risk management')}>
       <Form {...form}>
         <SettingsForm onSubmit={form.handleSubmit(onSubmit)}>
           <SettingsPageFormActions

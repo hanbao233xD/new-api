@@ -7906,6 +7906,8 @@
     "Sent when an API key is disabled, if email delivery is set up": "Отправляется при отключении API-ключа, если настроена отправка почты",
     "Email subject": "Тема письма",
     "Email content": "Текст письма",
-    "{name} is replaced with the API key name": "{name} заменяется именем API-ключа"
+    "{name} is replaced with the API key name": "{name} заменяется именем API-ключа",
+    "Risk management": "Управление рисками",
+    "Review your blocked requests.": "Просмотр ваших заблокированных запросов."
   }
 }

@@ -36,11 +36,16 @@ import {
   RISK_QUERY_KEY,
   parseMatchedWords,
 } from '../constants'
-import type { RiskEvent } from '../types'
+import type { RiskEvent, RiskScope } from '../types'
 import { RiskEventDetailDialog } from './risk-event-detail-dialog'
 
-export function RiskEventsTable() {
+type RiskEventsTableProps = {
+  scope: RiskScope
+}
+
+export function RiskEventsTable(props: RiskEventsTableProps) {
   const { t } = useTranslation()
+  const isAdmin = props.scope === 'admin'
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: 20,
@@ -53,6 +58,7 @@ export function RiskEventsTable() {
   const { data, isLoading, isFetching } = useQuery({
     queryKey: [
       RISK_QUERY_KEY,
+      props.scope,
       'events',
       pagination.pageIndex,
       pagination.pageSize,
@@ -61,7 +67,7 @@ export function RiskEventsTable() {
       tokenId,
     ],
     queryFn: async () => {
-      const result = await getRiskEvents({
+      const result = await getRiskEvents(props.scope, {
         p: pagination.pageIndex + 1,
         page_size: pagination.pageSize,
         word: word.trim(),
@@ -76,6 +82,7 @@ export function RiskEventsTable() {
     placeholderData: (previous) => previous,
   })
 
+  // Users see their own events only, without the filter instance.
   const columns = useMemo<ColumnDef<RiskEvent>[]>(
     () => [
       {
@@ -84,16 +91,21 @@ export function RiskEventsTable() {
         cell: ({ row }) => formatTimestampToDate(row.original.created_at),
         size: 170,
       },
-      {
-        accessorKey: 'username',
-        header: t('User'),
-        meta: { mobileTitle: true },
-        cell: ({ row }) =>
-          `${row.original.username} (#${row.original.user_id})`,
-      },
+      ...(isAdmin
+        ? [
+            {
+              accessorKey: 'username',
+              header: t('User'),
+              meta: { mobileTitle: true },
+              cell: ({ row }) =>
+                `${row.original.username} (#${row.original.user_id})`,
+            } satisfies ColumnDef<RiskEvent>,
+          ]
+        : []),
       {
         accessorKey: 'token_name',
         header: t('API key'),
+        meta: isAdmin ? undefined : { mobileTitle: true },
         cell: ({ row }) =>
           row.original.token_id > 0
             ? `${row.original.token_name} (#${row.original.token_id})`
@@ -114,12 +126,16 @@ export function RiskEventsTable() {
           />
         ),
       },
-      {
-        accessorKey: 'instance_name',
-        header: t('Instance'),
-        cell: ({ row }) =>
-          row.original.instance_name || row.original.instance_id || '-',
-      },
+      ...(isAdmin
+        ? [
+            {
+              accessorKey: 'instance_name',
+              header: t('Instance'),
+              cell: ({ row }) =>
+                row.original.instance_name || row.original.instance_id || '-',
+            } satisfies ColumnDef<RiskEvent>,
+          ]
+        : []),
       {
         accessorKey: 'action',
         header: t('Penalty'),
@@ -153,7 +169,7 @@ export function RiskEventsTable() {
         size: 56,
       },
     ],
-    [t]
+    [t, isAdmin]
   )
 
   const { table } = useDataTable({
@@ -176,7 +192,9 @@ export function RiskEventsTable() {
   })
 
   const idFilters = [
-    { label: t('User ID'), value: userId, set: setUserId },
+    ...(isAdmin
+      ? [{ label: t('User ID'), value: userId, set: setUserId }]
+      : []),
     { label: t('API key ID'), value: tokenId, set: setTokenId },
   ]
 
@@ -218,6 +236,7 @@ export function RiskEventsTable() {
         }}
       />
       <RiskEventDetailDialog
+        scope={props.scope}
         eventId={detailId}
         onOpenChange={(open) => {
           if (!open) setDetailId(null)

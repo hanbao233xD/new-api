@@ -136,6 +136,11 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             url: '/security',
             icon: ShieldCheck,
           },
+          {
+            title: t('Risk control'),
+            url: '/risk-center',
+            icon: ShieldAlert,
+          },
         ],
       },
       {
@@ -163,7 +168,7 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             icon: Ticket,
           },
           {
-            title: t('Risk control'),
+            title: t('Risk management'),
             url: '/risk-control',
             icon: ShieldAlert,
           },

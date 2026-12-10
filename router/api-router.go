@@ -342,6 +342,12 @@ func SetApiRouter(router *gin.Engine) {
 			riskControlRoute.GET("/users", controller.GetRiskControlUserStats)
 			riskControlRoute.POST("/counters/reset", controller.ResetRiskControlCounter)
 		}
+		riskControlSelfRoute := apiRouter.Group("/risk_control/self")
+		riskControlSelfRoute.Use(middleware.DisableCache(), middleware.UserAuth())
+		{
+			riskControlSelfRoute.GET("/events", controller.GetSelfRiskControlEvents)
+			riskControlSelfRoute.GET("/events/:id", controller.GetSelfRiskControlEvent)
+		}
 		handlePermissionRoute(apiRouter.Group("", middleware.DisableCache(), middleware.AdminAuth()), http.MethodGet, "/audit", authz.AuditRead, controller.GetAuditLogs)
 		apiRouter.GET("/audit/self", middleware.DisableCache(), middleware.UserAuth(), controller.GetAuditLogs)
 		logRoute := apiRouter.Group("/log")

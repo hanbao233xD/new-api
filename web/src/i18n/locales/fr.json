@@ -7906,6 +7906,8 @@
     "Sent when an API key is disabled, if email delivery is set up": "Envoyé quand une clé API est désactivée, si l'envoi d'e-mails est configuré",
     "Email subject": "Objet de l'e-mail",
     "Email content": "Contenu de l'e-mail",
-    "{name} is replaced with the API key name": "{name} est remplacé par le nom de la clé API"
+    "{name} is replaced with the API key name": "{name} est remplacé par le nom de la clé API",
+    "Risk management": "Gestion des risques",
+    "Review your blocked requests.": "Consultez vos requêtes bloquées."
   }
 }

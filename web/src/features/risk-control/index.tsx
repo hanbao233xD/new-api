@@ -36,7 +36,7 @@ export function RiskControl() {
 
   return (
     <SectionPageLayout fixedContent>
-      <SectionPageLayout.Title>{t('Risk control')}</SectionPageLayout.Title>
+      <SectionPageLayout.Title>{t('Risk management')}</SectionPageLayout.Title>
       <SectionPageLayout.Content>
         <Tabs defaultValue='events' className='flex h-full min-h-0 flex-col'>
           <TabsList>
@@ -45,7 +45,7 @@ export function RiskControl() {
             <TabsTrigger value='users'>{t('User statistics')}</TabsTrigger>
           </TabsList>
           <TabsContent value='events' className='min-h-0 flex-1'>
-            <RiskEventsTable />
+            <RiskEventsTable scope='admin' />
           </TabsContent>
           <TabsContent value='tokens' className='min-h-0 flex-1'>
             <RiskStatsTable

@@ -140,6 +140,10 @@ export function SidebarModulesSection({
         title: t('Security & Access'),
         description: t('Manage your security settings and account access'),
       },
+      riskCenter: {
+        title: t('Risk control'),
+        description: t('Review your blocked requests.'),
+      },
     },
     admin: {
       channel: {
@@ -155,7 +159,7 @@ export function SidebarModulesSection({
         description: t('Create and review invite or credit codes.'),
       },
       riskControl: {
-        title: t('Risk control'),
+        title: t('Risk management'),
         description: t('Review blocked requests and penalized API keys.'),
       },
       user: {

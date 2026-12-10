@@ -81,7 +81,7 @@ const SECURITY_SECTIONS = [
   },
   {
     id: 'risk-control',
-    titleKey: 'Risk control',
+    titleKey: 'Risk management',
     build: (settings: SecuritySettings) => (
       <RiskControlSection defaultValues={pickRiskControlSettings(settings)} />
     ),

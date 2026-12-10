@@ -74,6 +74,7 @@ export const SIDEBAR_MODULES_DEFAULT: SidebarModulesAdminConfig = {
     invite: true,
     personal: true,
     security: true,
+    riskCenter: true,
   },
   admin: {
     enabled: true,

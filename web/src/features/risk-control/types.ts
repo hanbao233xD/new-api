@@ -69,6 +69,9 @@ export type RiskUserStat = {
   last_hit_at: number
 }
 
+/** admin lists every user's events; self lists the signed-in user's. */
+export type RiskScope = 'admin' | 'self'
+
 export type RiskStatSort = 'recent' | 'today' | 'total'
 
 export type RiskSubjectType = 'token' | 'user'
