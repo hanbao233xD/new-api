@@ -415,6 +415,19 @@ export type SecuritySettings = {
   'fetch_setting.allowed_ports': number[]
   'fetch_setting.apply_ip_filter_for_domain': boolean
   'token_setting.max_user_tokens': number
+} & RiskControlSettings
+
+export type RiskControlSettings = {
+  'risk_control_setting.enabled': boolean
+  'risk_control_setting.return_matched_words': boolean
+  'risk_control_setting.token_daily_threshold': number
+  'risk_control_setting.token_action': string
+  'risk_control_setting.user_daily_threshold': number
+  'risk_control_setting.user_action': string
+  'risk_control_setting.payload_retention_days': number
+  'risk_control_setting.email_enabled': boolean
+  'risk_control_setting.email_subject': string
+  'risk_control_setting.email_content': string
 }
 
 export type UpstreamChannel = {

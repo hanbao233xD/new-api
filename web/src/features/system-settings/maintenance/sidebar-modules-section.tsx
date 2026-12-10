@@ -154,6 +154,10 @@ export function SidebarModulesSection({
         title: t('Redeem codes'),
         description: t('Create and review invite or credit codes.'),
       },
+      riskControl: {
+        title: t('Risk control'),
+        description: t('Review blocked requests and penalized API keys.'),
+      },
       user: {
         title: t('Users'),
         description: t('Administer user accounts and roles.'),

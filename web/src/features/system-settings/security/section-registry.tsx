@@ -21,6 +21,8 @@ import { SSRFSection } from '../request-limits/ssrf-section'
 import { TokenLimitSection } from '../request-limits/token-limit-section'
 import type { SecuritySettings } from '../types'
 import { createSectionRegistry } from '../utils/section-registry'
+import { pickRiskControlSettings } from './risk-control-config'
+import { RiskControlSection } from './risk-control-section'
 
 const SECURITY_SECTIONS = [
   {
@@ -75,6 +77,13 @@ const SECURITY_SECTIONS = [
             settings['token_setting.max_user_tokens'],
         }}
       />
+    ),
+  },
+  {
+    id: 'risk-control',
+    titleKey: 'Risk control',
+    build: (settings: SecuritySettings) => (
+      <RiskControlSection defaultValues={pickRiskControlSettings(settings)} />
     ),
   },
 ] as const
