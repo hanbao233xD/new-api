@@ -40,10 +40,7 @@ export function LegalConsent({
   const { t } = useTranslation()
   const hasUserAgreement = Boolean(status?.user_agreement_enabled)
   const hasPrivacyPolicy = Boolean(status?.privacy_policy_enabled)
-
-  if (!hasUserAgreement && !hasPrivacyPolicy) {
-    return null
-  }
+  const hasLegalDocs = hasUserAgreement || hasPrivacyPolicy
 
   const handleChange = (value: boolean) => {
     onCheckedChange(value === true)
@@ -67,29 +64,34 @@ export function LegalConsent({
         className='text-muted-foreground items-start gap-1 text-left text-xs leading-5 font-normal'
       >
         <span>
-          {t('I have read and agree to the')}{' '}
-          {hasUserAgreement && (
-            <a
-              href='/user-agreement'
-              target='_blank'
-              rel='noopener noreferrer'
-              className='text-primary hover:underline'
-            >
-              {t('User Agreement')}
-            </a>
+          {hasLegalDocs && (
+            <>
+              {t('I have read and agree to the')}{' '}
+              {hasUserAgreement && (
+                <a
+                  href='/user-agreement'
+                  target='_blank'
+                  rel='noopener noreferrer'
+                  className='text-primary hover:underline'
+                >
+                  {t('User Agreement')}
+                </a>
+              )}
+              {hasUserAgreement && hasPrivacyPolicy && ` ${t('and')} `}
+              {hasPrivacyPolicy && (
+                <a
+                  href='/privacy-policy'
+                  target='_blank'
+                  rel='noopener noreferrer'
+                  className='text-primary hover:underline'
+                >
+                  {t('Privacy Policy')}
+                </a>
+              )}
+              ，
+            </>
           )}
-          {hasUserAgreement && hasPrivacyPolicy && ` ${t('and')} `}
-          {hasPrivacyPolicy && (
-            <a
-              href='/privacy-policy'
-              target='_blank'
-              rel='noopener noreferrer'
-              className='text-primary hover:underline'
-            >
-              {t('Privacy Policy')}
-            </a>
-          )}
-          .
+          我承诺合法使用API，且本人不在中国大陆地区。
         </span>
       </Label>
     </div>

@@ -34,6 +34,7 @@ import {
   ShieldCheck,
   Ticket,
   User,
+  UserPlus,
   Users,
   Wallet,
   Workflow,
@@ -116,6 +117,13 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             title: t('Wallet'),
             url: '/wallet',
             icon: Wallet,
+          },
+          {
+            title: t('Invite friends'),
+            url: '/invite',
+            icon: UserPlus,
+            badge: t('Bonus {{percent}}%', { percent: 8 }),
+            badgeVariant: 'promotion',
           },
           {
             title: t('Profile'),

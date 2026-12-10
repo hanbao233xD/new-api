@@ -680,6 +680,71 @@ For commercial licensing, please contact support@quantumnous.com
   animation: terminal-demo-pulse 1.5s ease-in-out infinite;
 }
 
+@keyframes hero-gradient-flow {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes hero-char-in {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.94);
+    filter: blur(3px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes hero-dot-breathe {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    box-shadow: 0 0 12px rgb(139 92 246 / 0.65);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.78);
+    box-shadow: 0 0 4px rgb(139 92 246 / 0.25);
+  }
+}
+
+@keyframes hero-dot-active {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 14px rgb(96 165 250 / 0.75);
+  }
+  50% {
+    transform: scale(1.14);
+    box-shadow: 0 0 18px rgb(168 85 247 / 0.85);
+  }
+}
+
+.hero-gradient-flow {
+  animation: hero-gradient-flow 6s ease-in-out infinite;
+}
+
+.hero-char-in {
+  animation: hero-char-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.hero-typing-dot-pulse {
+  animation: hero-dot-breathe 1.35s ease-in-out infinite;
+}
+
+.hero-typing-dot-active {
+  animation: hero-dot-active 0.45s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .terminal-demo-blink,
   .terminal-demo-spin,

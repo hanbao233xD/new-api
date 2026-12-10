@@ -9,6 +9,18 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+func GetReferralInfo(c *gin.Context) {
+	rules, err := model.GetReferralRules()
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, gin.H{
+		"enabled":  rules.Enabled && !rules.NeedsReview && (rules.AdminEnabled || rules.RedemptionEnabled || rules.OnlineEnabled),
+		"rate_bps": rules.RateBPS,
+	})
+}
+
 func GetReferralRules(c *gin.Context) {
 	rules, err := model.GetReferralRules()
 	if err != nil {

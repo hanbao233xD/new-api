@@ -677,6 +677,7 @@ func TestReferralRoutesRespectWalletAndManagementScopes(t *testing.T) {
 	ok := func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"success": true}) }
 	router := gin.New()
 	router.GET("/api/user/referral/entries", UserAuth(), ok)
+	router.GET("/api/user/referral/info", UserAuth(), ok)
 	router.POST("/api/user/:id/refund/preview", AdminAuth(), ok)
 	router.POST("/api/user/:id/refund", AdminAuth(), ok)
 	router.PUT("/api/user/referral/rules", RootAuth(), ok)
@@ -686,6 +687,9 @@ func TestReferralRoutesRespectWalletAndManagementScopes(t *testing.T) {
 	}{
 		{http.MethodGet, "/api/user/referral/entries", read, http.StatusOK},
 		{http.MethodGet, "/api/user/referral/entries", profile, http.StatusForbidden},
+		{http.MethodGet, "/api/user/referral/info", read, http.StatusOK},
+		{http.MethodGet, "/api/user/referral/info", profile, http.StatusForbidden},
+		{http.MethodGet, "/api/user/referral/info", "", http.StatusUnauthorized},
 		{http.MethodPost, "/api/user/2/refund/preview", write, http.StatusOK},
 		{http.MethodPost, "/api/user/2/refund", write, http.StatusOK},
 		{http.MethodPost, "/api/user/2/refund", read, http.StatusForbidden},

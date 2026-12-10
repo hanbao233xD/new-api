@@ -104,7 +104,7 @@ describe('security sidebar visibility', () => {
       result.current
         .find((group) => group.id === 'personal')
         ?.items.map((item) => item.title)
-    ).toEqual(['Wallet', 'Profile', 'Security & Access'])
+    ).toEqual(['Wallet', 'Invite friends', 'Profile', 'Security & Access'])
     expect(
       result.current
         .flatMap((group) => group.items)
@@ -138,6 +138,73 @@ describe('security sidebar visibility', () => {
         .flatMap((group) => group.items)
         .some((item) => item.title === 'Security & Access')
     ).toBe(true)
+  })
+})
+
+describe('invite friends sidebar visibility', () => {
+  it('shows Invite friends for legacy admin and personal configurations', () => {
+    const { result } = sidebarFor(
+      { personal: { enabled: true, topup: true, personal: true } },
+      { personal: { enabled: true, topup: true, personal: true } }
+    )
+    const items = result.current.find((group) => group.id === 'personal')?.items
+    expect(items?.map((item) => item.title)).toContain('Invite friends')
+    expect(
+      parseSidebarModulesAdmin(
+        '{"personal":{"enabled":true,"topup":true,"personal":true}}'
+      ).personal.invite
+    ).toBe(true)
+  })
+
+  it.each([
+    [{ personal: { enabled: true, invite: false } }, undefined],
+    [undefined, { personal: { enabled: true, invite: false } }],
+  ])(
+    'hides Invite friends when only its toggle is disabled (%j, %j)',
+    (admin, user) => {
+      const { result } = sidebarFor(admin, user)
+      const titles = result.current.flatMap((group) =>
+        group.items.map((item) => item.title)
+      )
+      expect(titles).not.toContain('Invite friends')
+      expect(titles).toContain('Wallet')
+    }
+  )
+
+  it('hiding Wallet does not hide the independently configured Invite friends entry', () => {
+    const { result } = sidebarFor({
+      personal: { enabled: true, topup: false, invite: true },
+    })
+    const titles = result.current
+      .flatMap((group) => group.items)
+      .map((item) => item.title)
+    expect(titles).not.toContain('Wallet')
+    expect(titles).toContain('Invite friends')
+  })
+
+  it('personal.enabled false always hides Invite friends', () => {
+    const { result } = sidebarFor(
+      { personal: { enabled: false } },
+      { personal: { enabled: true, invite: true } }
+    )
+    expect(
+      result.current.flatMap((group) => group.items).map((item) => item.title)
+    ).not.toContain('Invite friends')
+  })
+})
+
+describe('Invite friends navigation badge', () => {
+  it('marks the invitation offer with a promotion badge', () => {
+    const { result } = renderHook(() => useSidebarData())
+    const invite = result.current.navGroups
+      .find((group) => group.id === 'personal')
+      ?.items.find((item) => item.url === '/invite')
+
+    expect(invite).toMatchObject({
+      title: 'Invite friends',
+      badge: 'Bonus 8%',
+      badgeVariant: 'promotion',
+    })
   })
 })
 
@@ -212,13 +279,13 @@ describe('model pricing badge', () => {
     }
   }
 
-  /** Lists the sidebar entries of the current view that carry a badge. */
+  /** Lists model-pricing badges, excluding the independent invite promotion. */
   function BadgedEntries() {
     const { navGroups } = useSidebarView()
     const entries = navGroups
       .flatMap((group) => group.items)
       .flatMap((item) => [item, ...(item.items ?? [])])
-      .filter((item) => item.badge)
+      .filter((item) => item.badge && item.badgeVariant !== 'promotion')
     return (
       <ul aria-label='Badged entries'>
         {entries.map((item) => (
