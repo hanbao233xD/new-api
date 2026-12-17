@@ -479,7 +479,9 @@ func auditSteps(outcome Outcome) []relaycommon.RequestPluginStep {
 
 // settle logs the failed steps and turns a rejection or a failure that stops
 // the request into the client error. Neither the log nor a failure carries plugin text;
-// a rejection shows the plugin's message.
+// a rejection shows the plugin's message, and the matched words when the
+// risk control setting asks for them. A request-filter rejection goes to the
+// risk control first.
 func settle(c *gin.Context, outcome Outcome) *types.NewAPIError {
 	for _, step := range outcome.Steps {
 		if step.Error != "" {
@@ -488,9 +490,13 @@ func settle(c *gin.Context, outcome Outcome) *types.NewAPIError {
 	}
 	if rejected := outcome.Rejected; rejected != nil {
 		service.RequestPolicy(c).AddEvent(service.PolicyEvent{ErrorCode: string(types.ErrorCodeRequestRejected), ErrorSource: "local", Decision: service.PolicyDecision{Action: "stop", Reason: "local_rejection", Source: "plugin"}, Health: "unchanged"})
+		recordRiskRejection(c, rejected)
 		message := rejected.Message
 		if message == "" {
 			message = i18n.T(c, i18n.MsgRelayRequestRejected)
+		}
+		if len(rejected.Matched) > 0 && service.RiskControlReturnsMatchedWords() {
+			message = i18n.T(c, i18n.MsgRelayRequestRejectedWords, map[string]any{"Message": message, "Words": strings.Join(rejected.Matched, ", ")})
 		}
 		return types.NewErrorWithStatusCode(fmt.Errorf("%s (code: %s)", message, rejected.Code), types.ErrorCodeRequestRejected, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
 	}

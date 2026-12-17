@@ -34,6 +34,8 @@ const (
 	maxTransformTextRunes     = 256
 	maxTransformNoticeRunes   = 200
 	maxTransformNoticeLocales = 8
+	maxTransformMatched       = 10
+	maxTransformMatchedRunes  = 64
 )
 
 // Limits on a reply hook result, part of the published plugin contract.
@@ -227,6 +229,10 @@ type TransformResult struct {
 	Code     string
 	Message  string
 	RuleID   string
+	// Matched is the text a rejecting hook found, such as the words that
+	// matched a keyword list; nil when absent. The host may show it to the
+	// client and to administrators, never in the public log.
+	Matched []string
 	// Notice is the plugin's plain explanation of what it did, which the host
 	// shows users in the log; nil when absent.
 	Notice LocalizedText
@@ -418,8 +424,8 @@ func (e *TransformError) classify(err error) {
 
 // decodeTransformResult checks a stage hook result: {action: "continue",
 // effects?, findings?} or {action: "reject", code, message?, ruleId?,
-// findings?}. The reason it returns names the member at fault, never its
-// value.
+// matched?, findings?}. The reason it returns names the member at fault,
+// never its value.
 func decodeTransformResult(result any, effects json.RawMessage) (TransformResult, string) {
 	object, ok := result.(map[string]any)
 	if !ok {
@@ -443,8 +449,17 @@ func decodeTransformResult(result any, effects json.RawMessage) (TransformResult
 			decoded.Effects = effects
 		}
 	case "reject":
-		if err := allowMembers(object, "", "action", "code", "message", "ruleId", "findings", "notice"); err != nil {
+		if err := allowMembers(object, "", "action", "code", "message", "ruleId", "matched", "findings", "notice"); err != nil {
 			return TransformResult{}, err.Error()
+		}
+		if object["matched"] != nil {
+			matched, err := strictStringSlice(object, "matched")
+			if err != nil || len(matched) > maxTransformMatched || slices.ContainsFunc(matched, func(text string) bool {
+				return text == "" || utf8.RuneCountInString(text) > maxTransformMatchedRunes
+			}) {
+				return TransformResult{}, fmt.Sprintf("matched must be an array of at most %d strings of 1 to %d characters", maxTransformMatched, maxTransformMatchedRunes)
+			}
+			decoded.Matched = matched
 		}
 		code, err := optionalString(object, "code", "")
 		if err != nil || !transformCodePattern.MatchString(code) {

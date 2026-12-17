@@ -317,6 +317,18 @@ type Rejection struct {
 	Instance string `json:"instance"`
 	Code     string `json:"code"`
 	Message  string `json:"message"`
+	// The rest is what the risk control records of a stage rejection; a
+	// reply stop leaves it empty.
+	Plugin       string   `json:"-"`
+	InstanceName string   `json:"-"`
+	RuleID       string   `json:"-"`
+	Matched      []string `json:"-"`
+	Stage        string   `json:"-"`
+	Model        string   `json:"-"`
+	Path         string   `json:"-"`
+	// Body is the stage body the instance rejected: JSON, or the JSON object
+	// of the text fields of a multipart form body.
+	Body []byte `json:"-"`
 }
 
 type Failure struct {
@@ -410,7 +422,11 @@ func (p *Plan) Run(ctx context.Context, call Call) Outcome {
 			outcome.Steps = append(outcome.Steps, step)
 			next.record.Rejected = &relaycommon.RequestPluginRejected{Code: next.reject.Code}
 			outcome.Record = append(outcome.Record, next.record)
-			outcome.Rejected = &Rejection{Instance: instance.ID, Code: next.reject.Code, Message: next.reject.Message}
+			outcome.Rejected = &Rejection{
+				Instance: instance.ID, Code: next.reject.Code, Message: next.reject.Message,
+				Plugin: instance.Plugin, InstanceName: instance.Name, RuleID: next.reject.RuleID, Matched: next.reject.Matched,
+				Stage: call.Stage, Model: call.Model, Path: call.Path, Body: outcome.Body,
+			}
 			return outcome
 		}
 		step.Action, step.Effects = "continue", next.effects

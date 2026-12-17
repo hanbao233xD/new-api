@@ -139,6 +139,11 @@ export function SidebarModulesCard() {
           title: t('Security & Access'),
           description: t('Manage your security settings and account access'),
         },
+        {
+          key: 'riskCenter',
+          title: t('Risk control'),
+          description: t('Review your blocked requests.'),
+        },
       ],
     },
   ]

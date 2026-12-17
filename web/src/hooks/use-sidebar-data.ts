@@ -31,6 +31,7 @@ import {
   Radio,
   ServerCog,
   Settings,
+  ShieldAlert,
   ShieldCheck,
   Ticket,
   User,
@@ -135,6 +136,11 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             url: '/security',
             icon: ShieldCheck,
           },
+          {
+            title: t('Risk control'),
+            url: '/risk-center',
+            icon: ShieldAlert,
+          },
         ],
       },
       {
@@ -160,6 +166,11 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             title: t('Redemption Codes'),
             url: '/redemption-codes',
             icon: Ticket,
+          },
+          {
+            title: t('Risk management'),
+            url: '/risk-control',
+            icon: ShieldAlert,
           },
           {
             title: t('Subscriptions'),

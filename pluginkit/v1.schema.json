@@ -249,6 +249,7 @@
           "code": {"type": "string", "pattern": "^[a-z0-9_.-]{1,64}$"},
           "message": {"type": "string", "maxLength": 256},
           "ruleId": {"type": "string", "maxLength": 256},
+          "matched": {"type": "array", "maxItems": 10, "items": {"type": "string", "minLength": 1, "maxLength": 64}},
           "findings": {"type": "array", "maxItems": 64, "items": {"type": "object", "additionalProperties": false, "required": ["rule", "count"], "properties": {"rule": {"type": "string", "minLength": 1, "maxLength": 256}, "category": {"type": "string", "maxLength": 256}, "path": {"type": "string", "maxLength": 256}, "count": {"type": "integer", "minimum": 0}}}},
           "notice": {"$ref": "#/$defs/transformNotice"}
         }}

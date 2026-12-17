@@ -934,4 +934,17 @@ export const STATIC_I18N_KEYS = [
   'Channel priorities changed. Refresh and try again.',
   'Invalid channel priority move',
   'Channel priority is outside the sortable range',
+  // Risk control actions, sorts and backend messages.
+  'Recorded',
+  'API key disabled',
+  'All API keys disabled',
+  'Account disabled',
+  'Latest hit',
+  'Most hits today',
+  'Most hits in total',
+  'Risk control event not found',
+  'Counter reset',
+  'API key {{name}} was disabled by risk control after repeated blocked requests',
+  'All API keys were disabled by risk control after repeated blocked requests',
+  'Account was disabled by risk control after repeated blocked requests',
 ] as const
