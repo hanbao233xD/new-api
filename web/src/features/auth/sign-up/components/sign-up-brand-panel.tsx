@@ -82,10 +82,10 @@ function buildQuotaChartPaths(values: number[]): {
     )
     .join(' ')
 
-  const last = coords[coords.length - 1]
+  const last = coords.at(-1)
   const areaPath = `${linePath} L ${width} ${height} L 0 ${height} Z`
 
-  return { linePath, areaPath, lastX: last.x, lastY: last.y }
+  return { linePath, areaPath, lastX: last?.x ?? 0, lastY: last?.y ?? 0 }
 }
 
 export function SignUpBrandPanel() {
@@ -105,8 +105,8 @@ export function SignUpBrandPanel() {
     { length: VISIBLE_POINTS },
     (_, idx) => QUOTA_SERIES[(offset + idx) % QUOTA_SERIES.length]
   )
-  const currentQuota = visibleValues[visibleValues.length - 1]
-  const previousQuota = visibleValues[visibleValues.length - 2]
+  const currentQuota = visibleValues.at(-1) ?? 0
+  const previousQuota = visibleValues.at(-2) ?? 0
   const quotaDelta = currentQuota - previousQuota
   const isTopUp = quotaDelta > 0
   const { linePath, areaPath, lastX, lastY } =

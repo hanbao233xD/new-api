@@ -104,7 +104,13 @@ describe('security sidebar visibility', () => {
       result.current
         .find((group) => group.id === 'personal')
         ?.items.map((item) => item.title)
-    ).toEqual(['Wallet', 'Invite friends', 'Profile', 'Security & Access'])
+    ).toEqual([
+      'Wallet',
+      'Invite friends',
+      'Profile',
+      'Security & Access',
+      'Risk control',
+    ])
     expect(
       result.current
         .flatMap((group) => group.items)
