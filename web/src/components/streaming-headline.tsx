@@ -48,7 +48,7 @@ export function StreamingHeadline(props: StreamingHeadlineProps) {
     : HERO_LOOP_HEADLINES[loopIndex]
 
   useEffect(() => {
-    const chars = Array.from(currentHeadline)
+    const chars = [...currentHeadline]
     let timerId: number
 
     if (phase === 'typing') {
@@ -80,9 +80,11 @@ export function StreamingHeadline(props: StreamingHeadlineProps) {
     return () => window.clearTimeout(timerId)
   }, [currentHeadline, charCount, phase, isIntro])
 
-  const currentChars = Array.from(currentHeadline)
-  const displayedChars = currentChars.slice(0, charCount)
+  const currentChars = [...currentHeadline]
   const phraseKey = isIntro ? 'intro' : `loop-${loopIndex}`
+  const displayedChars = currentChars
+    .slice(0, charCount)
+    .map((value, position) => ({ value, id: `${phraseKey}-${position}` }))
   const isDotIdle =
     (phase === 'typing' && charCount >= currentChars.length) ||
     (phase === 'deleting' && charCount === 0)
@@ -110,12 +112,12 @@ export function StreamingHeadline(props: StreamingHeadlineProps) {
         aria-hidden='true'
         className='text-foreground/95 mt-1.5 block min-h-[1.25em] text-[0.78em] font-semibold'
       >
-        {displayedChars.map((char, index) => (
+        {displayedChars.map((char) => (
           <span
-            key={`${phraseKey}-${index}`}
+            key={char.id}
             className='hero-char-in inline-block whitespace-pre'
           >
-            {char}
+            {char.value}
           </span>
         ))}
         <span

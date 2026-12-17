@@ -153,5 +153,10 @@ func AdjustUserQuotaWithRequest(userID, operatorID, operatorRole int, mode strin
 	}
 
 	syncReferralQuotaCacheAfterCommit()
+	// A credit that lifts the balance back above the reminder threshold lets
+	// the low-quota reminder fire again.
+	if adjustment.After > adjustment.Before {
+		rearmWalletQuotaReminderIfRecovered(userID)
+	}
 	return &adjustment, nil
 }

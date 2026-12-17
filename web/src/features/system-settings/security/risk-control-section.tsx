@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link } from '@tanstack/react-router'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type BaseSyntheticEvent } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -96,6 +96,10 @@ export function RiskControlSection(props: RiskControlSectionProps) {
     baselineRef.current = values
   }
 
+  // Build the submit handler at event time so render never reads baselineRef.
+  const handleSave = (event?: BaseSyntheticEvent) =>
+    form.handleSubmit(onSubmit)(event)
+
   const switches: {
     name: RiskControlKey
     label: string
@@ -169,9 +173,9 @@ export function RiskControlSection(props: RiskControlSectionProps) {
   return (
     <SettingsSection title={t('Risk management')}>
       <Form {...form}>
-        <SettingsForm onSubmit={form.handleSubmit(onSubmit)}>
+        <SettingsForm onSubmit={handleSave}>
           <SettingsPageFormActions
-            onSave={form.handleSubmit(onSubmit)}
+            onSave={handleSave}
             isSaving={updateOption.isPending}
             saveLabel='Save risk control settings'
           />

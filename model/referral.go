@@ -306,6 +306,9 @@ func TransferReferralQuota(userID, quota int, all bool, requestID string) (*Refe
 	})
 	if err == nil {
 		syncReferralQuotaCacheAfterCommit()
+		// The transfer credits the wallet; a balance back above the reminder
+		// threshold lets the low-quota reminder fire again.
+		rearmWalletQuotaReminderIfRecovered(userID)
 	}
 	return result, err
 }
