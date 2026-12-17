@@ -51,6 +51,16 @@ async function renderAuthPage(page: typeof SignUp, status: SystemStatus) {
   await screen.findByRole('heading', { level: 2 })
 }
 
+// The sign-up form labels its email field "电子邮箱（仅支持QQ邮箱注册）"; the
+// recovery form keeps the translated "Email" label.
+const EMAIL_FIELD = /email|电子邮箱/i
+
+// Sign-up always requires the legal-use pledge, so its submit and OAuth
+// buttons stay disabled until the checkbox is ticked.
+async function acceptLegalConsent(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('checkbox'))
+}
+
 afterEach(() => {
   vi.unstubAllGlobals()
 })
@@ -68,6 +78,7 @@ it('hides registration and email delivery when registration is closed', async ()
 })
 
 it('keeps third-party registration available when password registration is closed', async () => {
+  const user = userEvent.setup()
   await renderAuthPage(SignUp, {
     register_enabled: true,
     password_register_enabled: false,
@@ -76,12 +87,19 @@ it('keeps third-party registration available when password registration is close
   })
   expect(screen.queryByRole('button', { name: 'Send code' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Create account' })).toBeNull()
+  expect(screen.getByRole('button', { name: /GitHub/ })).toBeDisabled()
+  await acceptLegalConsent(user)
   expect(screen.getByRole('button', { name: /GitHub/ })).toBeEnabled()
 })
 
 it('allows registration without sending mail when email verification is off', async () => {
+  const user = userEvent.setup()
   await renderAuthPage(SignUp, { email_verification: false })
   expect(screen.queryByRole('button', { name: 'Send code' })).toBeNull()
+  expect(
+    screen.getByRole('button', { name: 'Create account' })
+  ).toBeDisabled()
+  await acceptLegalConsent(user)
   expect(screen.getByRole('button', { name: 'Create account' })).toBeEnabled()
 })
 
@@ -98,7 +116,7 @@ it('shows a conditional notice and cooldown for an accepted registration email r
   })
   await renderAuthPage(SignUp, { email_verification: true })
   await user.type(
-    screen.getByRole('textbox', { name: /email/i }),
+    screen.getByRole('textbox', { name: EMAIL_FIELD }),
     'user@example.org'
   )
   await user.click(screen.getByRole('button', { name: 'Send code' }))
@@ -120,7 +138,7 @@ it('lets existing users request a reset when registration and Turnstile are off'
   })
   expect(screen.queryByRole('link', { name: 'Sign up' })).toBeNull()
   await user.type(
-    screen.getByRole('textbox', { name: /email/i }),
+    screen.getByRole('textbox', { name: EMAIL_FIELD }),
     'user@example.org{Enter}'
   )
   expect(await screen.findByRole('button', { name: /Resend/ })).toBeDisabled()
@@ -199,7 +217,7 @@ it.each([
       turnstile_site_key: 'test-site',
     })
     await user.type(
-      screen.getByRole('textbox', { name: /email/i }),
+      screen.getByRole('textbox', { name: EMAIL_FIELD }),
       'user@example.org'
     )
     const send = screen.getByRole('button', { name })
